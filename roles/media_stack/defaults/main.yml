@@ -1,0 +1,28 @@
+---
+# *arr apps installed by hand under /opt/<Name>, data in /var/lib/<name>.
+arr_apps:
+  - { name: sonarr, display: Sonarr, port: 8989, api: v3 }
+  - { name: radarr, display: Radarr, port: 7878, api: v3 }
+  - { name: prowlarr, display: Prowlarr, port: 9696, api: v1 }
+
+# Units whose files are not managed here (vendor packages / `navidrome service install`).
+media_services:
+  - homepage
+  - flaresolverr
+  - jellyfin
+  - navidrome
+  - transmission-daemon
+  - sonarr
+  - radarr
+  - prowlarr
+
+homepage_allowed_hosts:
+  - "{{ lan_address }}"
+  - "{{ lan_address }}:80"
+  - bacilla
+  - bacilla:80
+  - "{{ tailscale_ip }}"
+  - "{{ tailscale_fqdn }}"
+
+tracker_sync_script: /opt/scripts/transmission-tracker-sync.sh
+tracker_sync_cron: "0 4 * * * {{ tracker_sync_script }} >> /var/log/tracker-sync.log 2>&1"

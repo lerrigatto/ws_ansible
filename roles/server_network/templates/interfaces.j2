@@ -1,0 +1,28 @@
+# This file describes the network interfaces available on your system
+# and how to activate them. For more information, see interfaces(5).
+
+source /etc/network/interfaces.d/*
+
+# The loopback network interface
+auto lo
+iface lo inet loopback
+
+# The primary network interface
+allow-hotplug {{ lan_interface }}
+iface {{ lan_interface }} inet static
+#	address 192.168.1.100/24
+#	gateway 192.168.1.254
+	address {{ lan_address }}/{{ lan_prefix }}
+	gateway {{ lan_gateway }}
+{% for ns in lan_dns %}
+	dns-nameserver {{ ns }}
+{% endfor %}
+
+# This is an autoconfigured IPv6 interface
+iface {{ lan_interface }} inet6 auto
+
+# Secondary NIC, same LAN as {{ lan_interface }}. Disabled by default: no auto/allow-hotplug.
+# Enable with `ifup {{ spare_interface }}`. DHCP without a gateway
+# (see /etc/dhcp/dhclient-enter-hooks.d/{{ spare_interface }}-no-gateway).
+iface {{ spare_interface }} inet dhcp
+	metric {{ spare_interface_metric }}

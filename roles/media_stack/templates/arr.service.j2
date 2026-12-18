@@ -1,0 +1,14 @@
+[Unit]
+Description={{ item.display }} Daemon
+After=syslog.target network.target
+[Service]
+User={{ item.name }}
+Group=media
+UMask=0002
+Type=simple
+ExecStart=/opt/{{ item.display }}/{{ item.display }} -nobrowser -data=/var/lib/{{ item.name }}/
+TimeoutStopSec=20
+KillMode=process
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

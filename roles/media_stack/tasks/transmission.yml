@@ -1,0 +1,53 @@
+---
+# settings.json holds the RPC password, so only rpc-whitelist is enforced.
+# Transmission rewrites settings.json on exit: the daemon must be stopped
+# before the file is edited, so detect first and only then stop/edit/start.
+- name: "Check transmission rpc-whitelist"
+  ansible.builtin.lineinfile:
+    path: /etc/transmission-daemon/settings.json
+    regexp: '^(\s*)"rpc-whitelist":'
+    line: '    "rpc-whitelist": "{{ transmission_rpc_whitelist }}",'
+  check_mode: true
+  diff: false
+  register: rpc_whitelist
+
+- name: "Set transmission rpc-whitelist"
+  when: rpc_whitelist is changed
+  block:
+    - name: "Stop transmission"
+      ansible.builtin.systemd_service:
+        name: transmission-daemon
+        state: stopped
+
+    - name: "Write rpc-whitelist"
+      ansible.builtin.lineinfile:
+        path: /etc/transmission-daemon/settings.json
+        regexp: '^(\s*)"rpc-whitelist":'
+        line: '    "rpc-whitelist": "{{ transmission_rpc_whitelist }}",'
+      diff: false
+
+    - name: "Start transmission"
+      ansible.builtin.systemd_service:
+        name: transmission-daemon
+        state: started
+
+- name: "Tracker sync script talks to localhost"
+  ansible.builtin.lineinfile:
+    path: "{{ tracker_sync_script }}"
+    regexp: '^RPC_HOST='
+    line: 'RPC_HOST="localhost:9091"'
+
+- name: "Read elacava's crontab"
+  ansible.builtin.command: crontab -l
+  become: false
+  changed_when: false
+  check_mode: false
+  register: user_crontab
+
+# Checked, not managed: the cron module would add its own marker line next to
+# the existing entry.
+- name: "Tracker sync cron entry is present"
+  ansible.builtin.assert:
+    that: tracker_sync_cron in user_crontab.stdout_lines
+    fail_msg: "Missing in elacava's crontab: {{ tracker_sync_cron }}"
+    quiet: true

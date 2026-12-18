@@ -1,0 +1,68 @@
+---
+# Read-only checks through each app's API. Never open these SQLite DBs as another
+# user: it can leave -wal/-shm files the app then cannot write.
+- name: "Read *arr API keys"
+  ansible.builtin.slurp:
+    src: "/var/lib/{{ item.name }}/config.xml"
+  loop: "{{ arr_apps }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: arr_config
+  no_log: true
+
+- name: "Query *arr download clients"
+  ansible.builtin.uri:
+    url: "http://localhost:{{ item.item.port }}/api/{{ item.item.api }}/downloadclient"
+    headers:
+      X-Api-Key: "{{ item.content | b64decode | regex_search('<ApiKey>([^<]+)</ApiKey>', '\\1') | first }}"
+  loop: "{{ arr_config.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  register: arr_clients
+  check_mode: false
+  no_log: true
+
+- name: "Download clients use localhost"
+  ansible.builtin.assert:
+    that: >-
+      item.json | map(attribute='fields') | flatten
+      | selectattr('name', 'equalto', 'host') | map(attribute='value')
+      | reject('equalto', 'localhost') | list | length == 0
+    fail_msg: "{{ item.item.item.name }} has a download client not on localhost"
+    quiet: true
+  loop: "{{ arr_clients.results }}"
+  loop_control:
+    label: "{{ item.item.item.name }}"
+
+- name: "Query Prowlarr applications"
+  ansible.builtin.uri:
+    url: "http://localhost:9696/api/v1/applications"
+    headers:
+      X-Api-Key: "{{ (arr_config.results | selectattr('item.name', 'equalto', 'prowlarr') | first).content | b64decode | regex_search('<ApiKey>([^<]+)</ApiKey>', '\\1') | first }}"
+  register: prowlarr_apps
+  check_mode: false
+  no_log: true
+
+- name: "Prowlarr only syncs to installed apps"
+  ansible.builtin.assert:
+    that: prowlarr_apps.json | map(attribute='implementation') | sort == ['Radarr', 'Sonarr']
+    fail_msg: "Prowlarr apps: {{ prowlarr_apps.json | map(attribute='name') | list }}"
+    quiet: true
+
+- name: "*arr data dirs are owned by their app"
+  ansible.builtin.find:
+    paths: "/var/lib/{{ item.name }}"
+    patterns: "*.db*"
+  loop: "{{ arr_apps }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: arr_db_files
+
+- name: "No *arr DB file owned by another user"
+  ansible.builtin.assert:
+    that: item.files | rejectattr('pw_name', 'equalto', item.item.name) | list | length == 0
+    fail_msg: "{{ item.files | rejectattr('pw_name', 'equalto', item.item.name) | map(attribute='path') | list }}"
+    quiet: true
+  loop: "{{ arr_db_files.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"

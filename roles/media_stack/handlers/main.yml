@@ -1,0 +1,25 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart homepage
+  ansible.builtin.systemd_service:
+    name: homepage
+    state: restarted
+
+- name: Restart flaresolverr
+  ansible.builtin.systemd_service:
+    name: flaresolverr
+    state: restarted
+
+- name: Restart transmission
+  ansible.builtin.systemd_service:
+    name: transmission-daemon
+    state: restarted
+
+- name: Restart arr apps
+  ansible.builtin.systemd_service:
+    name: "{{ item.name }}"
+    state: restarted
+  loop: "{{ arr_apps }}"

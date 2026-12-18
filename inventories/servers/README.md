@@ -100,3 +100,25 @@ backs up what it edits to `/var/backups/bacilla-remap/` (root-only).
 7. **Repo**: `inventories/servers/hosts` now points at `10.0.0.100:22`.
 
 Check with: `grep -rn '192\.168\.1\.' /etc /opt /var/lib/{sonarr,radarr,prowlarr}/*.db`.
+
+## Ansible
+
+`servers_env.yml` describes this host as it runs today (roles `server_base`,
+`server_network`, `nftables`, `nfs_server`, `media_stack`, `k3s_decommission`;
+variables in `inventories/host_vars/bacilla.yml`). Check for drift, changing nothing:
+
+    ./run_servers.sh "--check --diff"
+
+Last clean run: 2026-12-18, `ok=33 changed=0 failed=0` (3 skipped: the
+Transmission stop/edit/start block, which only runs when the whitelist differs).
+
+Two files hold secrets and are **not** templated from this public repo:
+`/opt/homepage/config/services.yaml` (widget API keys) and
+`/etc/transmission-daemon/settings.json` (RPC password). Only their address lines
+are enforced, with diff output off. Download clients, Prowlarr apps and *arr DB file
+ownership are asserted through the apps' APIs and `find`, read-only.
+
+Not managed: app installs under `/opt` (Sonarr, Radarr, Prowlarr, FlareSolverr,
+Homepage), vendor apt repos (jellyfin, nodesource, tailscale), `navidrome.service`
+and the jellyfin drop-in, Samba (stock `smb.conf`), ZFS. Packer 1.7.1 is installed
+but orphaned: its HashiCorp repo is commented out since the trixie upgrade.

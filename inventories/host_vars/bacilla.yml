@@ -1,0 +1,26 @@
+---
+# bacilla: home server. State documented in inventories/servers/README.md.
+
+# eno1: main LAN, static
+lan_interface: eno1
+lan_address: 10.0.0.100
+lan_prefix: 24
+lan_gateway: 10.0.0.1
+lan_cidr: 10.0.0.0/24
+lan_dns:
+  - 1.1.1.1
+  - 8.8.8.8
+
+# eno2: same LAN, DHCP without gateway, not brought up at boot (`ifup eno2`)
+spare_interface: eno2
+spare_interface_metric: 200
+
+tailscale_ip: 100.78.230.108
+tailscale_fqdn: bacilla.tail2af015.ts.net
+
+nfs_exports:
+  - path: /backup/media
+    clients: "{{ lan_cidr }}"
+    options: rw,sync,no_subtree_check,all_squash,insecure,anonuid=1000,anongid=1001
+
+transmission_rpc_whitelist: "127.0.0.1,::1,10.0.0.*,100.*.*.*"

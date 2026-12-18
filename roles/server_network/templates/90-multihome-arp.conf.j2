@@ -1,0 +1,4 @@
+# Two NICs on the same subnet ({{ lan_interface }} static, {{ spare_interface }} DHCP when enabled): only answer
+# ARP for an address on the interface that owns it, and use it as ARP source.
+net.ipv4.conf.all.arp_ignore = 1
+net.ipv4.conf.all.arp_announce = 2
