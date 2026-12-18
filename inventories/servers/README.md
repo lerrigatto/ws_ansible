@@ -1,0 +1,102 @@
+# bacilla — server state
+
+Snapshot taken **2026-12-18** over `ssh elacava@10.0.0.100` (non-root, no sudo, so
+root-only files such as root's crontab and `/root/ddns.creds` were not inspected).
+
+The LAN was renumbered from `192.168.1.0/24` to `10.0.0.0/24`. The host itself is
+already on the new address; several services are still configured for the old one
+(see [Address remap](#address-remap-19216811000--1000100)).
+
+## Host
+
+| | |
+|---|---|
+| Hostname | `bacilla` (`bacilla.lerrigatto.dev` in `/etc/hosts`) |
+| OS | Debian 13 (trixie), kernel 6.12.94+deb13-amd64 |
+| CPU / RAM | Intel Celeron G1610T (2 cores), 11 GiB RAM, 11 GiB swap |
+| Root disk | `/dev/sdd1`, 106 G (16 G used) |
+| ZFS pool | `backup`: raidz1 over `sda sdb sdc sde`, 10.9 T, **79 % full**, ONLINE, no errors. `zpool upgrade` available (not run). |
+| SSH | port **22** (the old inventory said 4022; nothing listens there) |
+
+## Network
+
+| Interface | Address | Notes |
+|---|---|---|
+| `eno1` | `10.0.0.100/24`, gw `10.0.0.1` | Main LAN. Old `192.168.1.100/24` gw `192.168.1.254` left commented in `/etc/network/interfaces`. |
+| `eno2` | `192.168.2.2/24` static (to be moved to DHCP, left down; enable with `ifup eno2`, e.g. from iLO) | Was the VPN tunnel link, now retired (VPN is on the router). Cabled to the main LAN: 10.0.0.x hosts show in its neighbour table. |
+| `tailscale0` | `100.78.230.108` | Tailnet `tail2af015.ts.net`; Tailscale manages `/etc/resolv.conf` (MagicDNS). No advertised routes. |
+
+## Active services
+
+All run as native systemd units (no Docker on this host).
+
+| Service | Unit | Port | Config / data | Notes |
+|---|---|---|---|---|
+| Homepage dashboard | `homepage` | 80 | `/opt/homepage` (`config/services.yaml`), unit env in `/etc/systemd/system/homepage.service` | Runs `pnpm start` (Next.js). **Old IP in unit + services.yaml.** |
+| Jellyfin | `jellyfin` | 8096 (+ 7359/udp discovery) | `/etc/jellyfin`, `/var/lib/jellyfin` | |
+| Navidrome | `navidrome` | 4533 | `/etc/navidrome/navidrome.toml`, `/var/lib/navidrome` | |
+| Transmission | `transmission-daemon` | 9091 RPC, 12347 peer | `/etc/transmission-daemon/settings.json` | Drop-in runs `--log-level=debug`. **`rpc-whitelist` is `192.168.1.*`.** |
+| Sonarr | `sonarr` | 8989 | `/opt/Sonarr`, `/var/lib/sonarr` | **Download client host = 192.168.1.100.** |
+| Radarr | `radarr` | 7878 | `/opt/Radarr`, `/var/lib/radarr` | **Download client host = 192.168.1.100.** |
+| Prowlarr | `prowlarr` | 9696 | `/opt/Prowlarr`, `/var/lib/prowlarr` | Apps: Radarr, Sonarr, Lidarr (`localhost:8686`, **Lidarr is not installed**). **Download client host = 192.168.1.100.** |
+| FlareSolverr | `flaresolverr` | 8191 | `/opt/flaresolverr` | Used by Prowlarr as proxy via `localhost:8191`. |
+| NFS server | `nfs-server` + helpers | 2049, 111 | `/etc/exports` | Exports `/backup/media`. **Only to `192.168.1.0/24`.** |
+| Samba | `smbd`, `nmbd` | 139, 445 | `/etc/samba/smb.conf` | Only the stock `[homes]`/`[printers]` shares are defined. |
+| Tailscale | `tailscaled` | 41641/udp | | |
+| ZFS | `zfs-zed`, `zfs-*` | | | Pool `backup`. |
+| Misc | `ssh`, `cron`, `ntpsec`, `avahi-daemon`, `atop`, `rsyslog`, `rpcbind` | 22, 123, 5353 | | |
+
+Scheduled jobs:
+
+- `elacava` crontab: `0 4 * * * /opt/scripts/transmission-tracker-sync.sh` (**`RPC_HOST="192.168.1.100:9091"`**).
+- `/etc/cron.d`: `atop`, `e2scrub_all`, `ntpsec`, `popularity-contest`, `sendmail`, `zfsutils-linux`.
+- Standard systemd timers (apt, logrotate, man-db, dpkg backup, atop rotate).
+
+ZFS datasets under `/backup`: `media` (20 G), `elacava-bkp` (6.3 T), `annamaria`,
+`extmount`, plus leftover FreeBSD `jails`/`iocage` datasets from the old FreeNAS setup.
+
+## Problems found
+
+| Unit / item | State | Cause |
+|---|---|---|
+| `nftables.service` | failed | First line of `/etc/nftables.conf` is `-e #!/usr/sbin/nft -f` (written with `echo -e` by a shell that does not support it). The file is an old ruleset dump with stale Tailscale chains and a duplicated masquerade for the retired eno2 tunnel. Fix: Debian default config, then restart `tailscaled`. |
+| `networking.service`, `ifup@eno2.service` | failed | `eno2` declares a second default `gateway 192.168.2.1`; the route already exists via `eno1`, so ifup fails. Fix: configure `eno2` for DHCP without a gateway (metric 200, `arp_ignore=1`/`arp_announce=2` since both NICs share the subnet), not started at boot. |
+| `k3s-node.service` | stuck in `activating` for 21 h (to be disabled) | Agent targets `https://192.168.2.1:6443`, which is unreachable, and is started with `--node-ip 192.168.2.1` (the *server's* address; this host is `192.168.2.2`). The join token is in plain text in the unit file. |
+| Download pipeline | broken | Sonarr/Radarr/Prowlarr talk to Transmission at `192.168.1.100`, which no longer exists, and Transmission's RPC whitelist would reject `10.0.0.x` anyway. |
+| NFS | LAN clients rejected | Export ACL is still `192.168.1.0/24`. |
+| `google-ddns` role | likely dead | Uses the Google Domains dyndns API, which was shut down; `bacilla.lerrigatto.dev` is probably not being updated. |
+| IP forwarding | on | `/etc/sysctl.d/99-tailscale.conf` enables IPv4/IPv6 forwarding; not needed (no subnet routes, no exit node, tunnel gone). To be removed. |
+| `wireguard` role | not deployed | `servers_env.yml` lists it, but Tailscale is what runs on the host and the site VPN now lives on the router. |
+
+## Address remap (192.168.1.100 → 10.0.0.100)
+
+Everything that runs on bacilla itself should use `localhost`, so it survives the
+next renumbering. Needs sudo on the host.
+
+Scripts for every step below, plus the nftables fix, moving `eno2` to DHCP (left
+down), turning off IP forwarding, disabling `k3s-node` and removing Lidarr from
+Prowlarr, are in [`scripts/bacilla-remap/`](../../scripts/bacilla-remap/) (deployed
+on the host as `~elacava/scripts/`; run `sudo ~/scripts/run-all.sh [FROM]`). Each one
+backs up what it edits to `/var/backups/bacilla-remap/` (root-only).
+
+1. **Homepage**: in `/etc/systemd/system/homepage.service` set
+   `HOSTNAME=10.0.0.100` and
+   `HOMEPAGE_ALLOWED_HOSTS=10.0.0.100,10.0.0.100:80,bacilla,bacilla:80` (add the
+   Tailscale name/IP if you browse it from the tailnet).
+   In `/opt/homepage/config/services.yaml` replace `192.168.1.100` with `10.0.0.100`
+   for `href` (opened by the browser) and with `localhost` for widget `url`
+   (fetched by the server). Then `systemctl daemon-reload && systemctl restart homepage`.
+2. **Transmission**: stop the daemon first (it rewrites `settings.json` on exit), set
+   `"rpc-whitelist": "127.0.0.1,::1,10.0.0.*,100.*.*.*"`, start it again.
+3. **Sonarr / Radarr / Prowlarr**: Settings → Download Clients → Transmission → host
+   `localhost` (port 9091). Remove the Lidarr app from Prowlarr or install Lidarr.
+4. **Tracker sync script**: in `/opt/scripts/transmission-tracker-sync.sh` set
+   `RPC_HOST="localhost:9091"`.
+5. **NFS**: in `/etc/exports` change the ACL to `10.0.0.0/24`, then `exportfs -ra`.
+   Remount on the clients using `10.0.0.100:/backup/media`.
+6. **Clients and bookmarks**: anything outside the host pointing at `192.168.1.100`
+   (Jellyfin/Navidrome apps, NFS fstab entries, router port forwards and DHCP
+   reservations) needs the new address too.
+7. **Repo**: `inventories/servers/hosts` now points at `10.0.0.100:22`.
+
+Check with: `grep -rn '192\.168\.1\.' /etc /opt /var/lib/{sonarr,radarr,prowlarr}/*.db`.
