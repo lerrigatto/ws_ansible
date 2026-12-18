@@ -1,0 +1,33 @@
+---
+# Packages bacilla depends on. jellyfin, navidrome and tailscale come from their
+# vendors' apt repos (not managed here); Sonarr/Radarr/Prowlarr/FlareSolverr/Homepage
+# are installed by hand under /opt (see media_stack).
+server_packages:
+  - atop
+  - avahi-daemon
+  - curl
+  - ifupdown
+  - isc-dhcp-client
+  - jellyfin
+  - navidrome
+  - nfs-kernel-server
+  - nftables
+  - nodejs
+  - ntpsec
+  - samba
+  - sqlite3
+  - tailscale
+  - transmission-cli
+  - transmission-daemon
+  - zfsutils-linux
+
+server_services:
+  - ssh
+  - cron
+  - ntpsec
+  - avahi-daemon
+  - atop
+  - tailscaled
+  - smbd
+  - nmbd
+  - zfs-zed

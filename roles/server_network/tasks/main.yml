@@ -1,0 +1,49 @@
+---
+# Not applied live: a change to interfaces takes effect at next boot or `ifup`.
+- name: "Network interfaces"
+  ansible.builtin.template:
+    src: interfaces.j2
+    dest: /etc/network/interfaces
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: "dhclient hook: no gateway on {{ spare_interface }}"
+  ansible.builtin.template:
+    src: dhclient-no-gateway.j2
+    dest: "/etc/dhcp/dhclient-enter-hooks.d/{{ spare_interface }}-no-gateway"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: "ARP sysctls for two NICs on one subnet"
+  ansible.builtin.template:
+    src: 90-multihome-arp.conf.j2
+    dest: /etc/sysctl.d/90-multihome-arp.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload multihome sysctl
+
+# Only needed for a Tailscale subnet router / exit node; bacilla is neither.
+- name: "IP forwarding sysctl file is absent"
+  ansible.builtin.file:
+    path: /etc/sysctl.d/99-tailscale.conf
+    state: absent
+
+- name: "Read IP forwarding state"
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop:
+    - /proc/sys/net/ipv4/ip_forward
+    - /proc/sys/net/ipv6/conf/all/forwarding
+  register: forwarding
+
+- name: "IP forwarding is off"
+  ansible.builtin.assert:
+    that: (item.content | b64decode | trim) == "0"
+    fail_msg: "{{ item.item }} is not 0"
+    quiet: true
+  loop: "{{ forwarding.results }}"
+  loop_control:
+    label: "{{ item.item }}"

@@ -1,0 +1,9 @@
+---
+# The k3s agent's server (192.168.2.1) is gone. Keep it masked; binaries in
+# /usr/local/bin are left in place. The k3s_env.yml playbook is not run on bacilla.
+- name: "k3s agent is stopped, disabled and masked"
+  ansible.builtin.systemd_service:
+    name: k3s-node
+    state: stopped
+    enabled: false
+    masked: true

@@ -1,0 +1,19 @@
+---
+# services.yaml holds widget API keys and passwords, so it is not templated from
+# this (public) repo. Only the addresses are enforced; diff is off so secrets never
+# reach the terminal.
+- name: "Homepage links point at the LAN address"
+  ansible.builtin.replace:
+    path: /opt/homepage/config/services.yaml
+    regexp: '^(\s*href: http://)[^:/\s]+(:\d+)'
+    replace: '\g<1>{{ lan_address }}\g<2>'
+  diff: false
+  notify: Restart homepage
+
+- name: "Homepage widgets fetch from localhost"
+  ansible.builtin.replace:
+    path: /opt/homepage/config/services.yaml
+    regexp: '^(\s*url: http://)[^:/\s]+(:\d+)'
+    replace: '\g<1>localhost\g<2>'
+  diff: false
+  notify: Restart homepage

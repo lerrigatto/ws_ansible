@@ -1,0 +1,6 @@
+# Sourced by dhclient-script. {{ spare_interface }} shares the LAN with {{ lan_interface }}; keep the default
+# route on {{ lan_interface }} by ignoring routers and classless routes offered on {{ spare_interface }}.
+if [ "$interface" = "{{ spare_interface }}" ]; then
+	unset new_routers
+	unset new_rfc3442_classless_static_routes
+fi
