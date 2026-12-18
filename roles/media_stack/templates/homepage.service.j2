@@ -1,0 +1,30 @@
+[Unit]
+Description=Homepage dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=homepage
+Group=homepage
+WorkingDirectory=/opt/homepage
+
+# Bind ONLY to the LAN interface IP, on port 80
+Environment=HOSTNAME={{ lan_address }}
+Environment=PORT=80
+
+# Recent Homepage rejects requests whose Host header isn't allow-listed.
+# Include the bare IP and the IP:port form; add a hostname here too if you use one.
+Environment=HOMEPAGE_ALLOWED_HOSTS={{ homepage_allowed_hosts | join(',') }}
+
+ExecStart=/usr/bin/pnpm start
+
+# Allow the non-root user to bind the privileged port 80
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

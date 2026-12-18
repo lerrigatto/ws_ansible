@@ -1,0 +1,4 @@
+---
+- name: Reload multihome sysctl
+  ansible.builtin.command: sysctl -p /etc/sysctl.d/90-multihome-arp.conf
+  changed_when: true

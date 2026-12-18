@@ -1,0 +1,47 @@
+---
+- name: "homepage unit"
+  ansible.builtin.template:
+    src: homepage.service.j2
+    dest: /etc/systemd/system/homepage.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: [Reload systemd, Restart homepage]
+
+- name: "flaresolverr unit"
+  ansible.builtin.copy:
+    src: flaresolverr.service
+    dest: /etc/systemd/system/flaresolverr.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: [Reload systemd, Restart flaresolverr]
+
+- name: "*arr units"
+  ansible.builtin.template:
+    src: arr.service.j2
+    dest: "/etc/systemd/system/{{ item.name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ arr_apps }}"
+  loop_control:
+    label: "{{ item.name }}"
+  notify: [Reload systemd, Restart arr apps]
+
+- name: "transmission drop-in dir"
+  ansible.builtin.file:
+    path: /etc/systemd/system/transmission-daemon.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "transmission drop-in"
+  ansible.builtin.copy:
+    src: transmission-override.conf
+    dest: /etc/systemd/system/transmission-daemon.service.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: [Reload systemd, Restart transmission]
