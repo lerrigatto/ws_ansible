@@ -29,5 +29,9 @@ Known issues of this process
 
 BUT HEY! It kinda works...
 
+## Servers
+- `bacilla` (10.0.0.100): current state, services and pending fixes are in
+  [inventories/servers/README.md](inventories/servers/README.md).
+
 ## Attributions
 Where necessary, you will find an ATTRIBUTION file detailing the source and licences of other people code.
