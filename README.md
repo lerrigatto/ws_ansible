@@ -37,7 +37,12 @@ BUT HEY! It kinda works...
 `laptops_env.yml` keeps `flipmostro` updated, awake (no suspend or hibernate, also
 with the lid closed) and on tailscale. It does not run the desktop roles.
 
-- `ssh-copy-id marcello@192.168.1.20` once
+- once, install the 1Password `SSH SqualoGigi` key (plain `ssh-copy-id` picks another one).
+  With `SSH_AUTH_SOCK` set to the 1Password agent:
+  ```
+  ssh-add -L | grep SqualoGigi > /tmp/squalogigi.pub
+  ssh-copy-id -f -i /tmp/squalogigi.pub marcello@192.168.1.20
+  ```
 - `./run_laptops.sh`
 - on the first run, open the tailscale login link it prints
 
