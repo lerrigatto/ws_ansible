@@ -1,0 +1,12 @@
+---
+- name: "Install all pending updates"
+  apt:
+    upgrade: full
+    update_cache: yes
+  become: yes
+
+- name: "Install laptop packages"
+  apt:
+    pkg: "{{ laptop_packages }}"
+    state: present
+  become: yes

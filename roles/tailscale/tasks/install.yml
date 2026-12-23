@@ -1,0 +1,36 @@
+---
+- name: "Add tailscale repo key"
+  get_url:
+    url: "https://pkgs.tailscale.com/stable/debian/{{ ansible_facts['distribution_release'] }}.noarmor.gpg"
+    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+    mode: "0644"
+  become: yes
+
+- name: "Add tailscale repository to apt"
+  copy:
+    dest: /etc/apt/sources.list.d/tailscale.list
+    content: |
+      # Managed by Ansible
+      deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian {{ ansible_facts['distribution_release'] }} main
+    mode: "0644"
+  register: tailscale_repo
+  become: yes
+
+- name: "Update apt cache for the new repository"
+  apt:
+    update_cache: yes
+  when: tailscale_repo is changed
+  become: yes
+
+- name: "Install tailscale"
+  apt:
+    pkg: tailscale
+    state: present
+  become: yes
+
+- name: "Enable tailscaled"
+  systemd:
+    name: tailscaled.service
+    enabled: yes
+    state: started
+  become: yes

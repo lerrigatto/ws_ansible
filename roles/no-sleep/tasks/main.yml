@@ -1,0 +1,39 @@
+---
+# Keep the machine awake, also with the lid closed
+
+- name: "Mask the sleep targets"
+  systemd:
+    name: "{{ item }}"
+    masked: yes
+  loop:
+    - sleep.target
+    - suspend.target
+    - hibernate.target
+    - hybrid-sleep.target
+    - suspend-then-hibernate.target
+  become: yes
+
+- name: "Create the systemd drop-in directories"
+  file:
+    path: "/etc/systemd/{{ item }}.conf.d"
+    state: directory
+    mode: "0755"
+  loop:
+    - logind
+    - sleep
+  become: yes
+
+- name: "Disable suspend and hibernate"
+  copy:
+    src: sleep.conf
+    dest: /etc/systemd/sleep.conf.d/50-no-sleep.conf
+    mode: "0644"
+  become: yes
+
+- name: "Ignore the lid and the sleep keys"
+  copy:
+    src: logind.conf
+    dest: /etc/systemd/logind.conf.d/50-no-sleep.conf
+    mode: "0644"
+  notify: "Reload logind"
+  become: yes

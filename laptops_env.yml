@@ -1,0 +1,17 @@
+---
+# Playbook: laptops
+# Debian laptops that stay on and are reached over tailscale.
+# It does not import base_confs.yml: those roles are for elacava's workstations.
+
+- hosts: laptops
+  roles:
+    - role: laptop-base
+      tags: base
+    - role: no-sleep
+      tags:
+        - no-sleep
+        - power
+    - role: tailscale
+      tags:
+        - tailscale
+        - network

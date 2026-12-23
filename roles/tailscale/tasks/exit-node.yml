@@ -1,0 +1,35 @@
+---
+- name: "Enable IP forwarding"
+  template:
+    src: 99-tailscale.conf.j2
+    dest: /etc/sysctl.d/99-tailscale.conf
+    mode: "0644"
+  notify: "Apply tailscale sysctl"
+  become: yes
+
+- name: "Install ethtool"
+  apt:
+    pkg: ethtool
+    state: present
+  when: tailscale_gro_interfaces | length > 0
+  become: yes
+
+- name: "Install the UDP GRO tuning service"
+  template:
+    src: tailscale-gro.service.j2
+    dest: /etc/systemd/system/tailscale-gro.service
+    mode: "0644"
+  when: tailscale_gro_interfaces | length > 0
+  notify: "Restart tailscale-gro"
+  become: yes
+
+- name: "Enable the UDP GRO tuning service"
+  systemd:
+    name: tailscale-gro.service
+    enabled: yes
+    daemon_reload: yes
+  when: tailscale_gro_interfaces | length > 0
+  become: yes
+
+- name: "Apply the network tuning now"
+  meta: flush_handlers

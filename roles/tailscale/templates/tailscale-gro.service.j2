@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+[Unit]
+Description=UDP GRO forwarding for the Tailscale exit node
+{% for i in tailscale_gro_interfaces %}
+Wants=sys-subsystem-net-devices-{{ i }}.device
+After=sys-subsystem-net-devices-{{ i }}.device
+{% endfor %}
+Before=tailscaled.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+{% for i in tailscale_gro_interfaces %}
+ExecStart=/usr/sbin/ethtool -K {{ i }} rx-udp-gro-forwarding on rx-gro-list off
+{% endfor %}
+
+[Install]
+WantedBy=multi-user.target

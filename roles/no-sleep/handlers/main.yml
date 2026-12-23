@@ -1,0 +1,7 @@
+---
+# Reload, not restart: a restart can kill the running desktop session
+- name: "Reload logind"
+  systemd:
+    name: systemd-logind.service
+    state: reloaded
+  become: yes
