@@ -33,5 +33,13 @@ BUT HEY! It kinda works...
 - `bacilla` (10.0.0.100): current state, services and pending fixes are in
   [inventories/servers/README.md](inventories/servers/README.md).
 
+## Laptops
+`laptops_env.yml` keeps `flipmostro` updated, awake (no suspend or hibernate, also
+with the lid closed) and on tailscale. It does not run the desktop roles.
+
+- `ssh-copy-id marcello@192.168.1.20` once
+- `./run_laptops.sh`
+- on the first run, open the tailscale login link it prints
+
 ## Attributions
 Where necessary, you will find an ATTRIBUTION file detailing the source and licences of other people code.
