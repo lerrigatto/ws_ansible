@@ -8,6 +8,11 @@ all:
     orsinode:
       ansible_host: 192.168.1.200
       ansible_user: elacava
+    # DHCP only: this is its tailscale address, which does not change.
+    # From its own LAN: ./run_palanode.sh -e ansible_host=<DHCP address>
+    palanode:
+      ansible_host: 100.101.180.65
+      ansible_user: elacava
   children:
     k3s_cluster:
       children:
@@ -25,3 +30,4 @@ all:
     outnodes:
       hosts:
         orsinode:
+        palanode:

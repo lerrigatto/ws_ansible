@@ -82,9 +82,22 @@ A power cut emptied files of a package installed just before: armbian uses `data
       tailscale offline for 10 min restarts `tailscaled` (logic tested with a stub)
 - [ ] Unplug the Ethernet cable, then the power, and check that the outnode comes back
 
-## Second board
+## Second board (`palanode`)
+Different network from `orsinode`, DHCP only: reach it over tailscale (100.101.180.65).
+There is no local access after the setup, so tailscale is the only way in.
 - [x] Tailscale role, `outnodes` group, `outnodes_env.yml` and `run_orsinode.sh`
 - [x] `outnode` role: apt source, kernel hold, time zone, SSH key, sshd and firewall
-- [ ] Add the second board to `outnodes` with its own `run_<name>.sh`
-- [ ] Flash a fresh card (no cloning: it would copy SSH host keys and Tailscale identity)
-- [ ] Create the user, run the role, repeat the tests
+- [x] Add `palanode` to `outnodes` with its own `run_palanode.sh`
+- [x] Flash a fresh card and verify it (in the Mac: writing over USB with `rkdeveloptool` hung)
+- [x] Create the user, lock root, set `data=ordered` and reboot before installing packages
+- [x] Full upgrade, kernel 7.3.10, reboot
+- [x] Run the playbook, second run `changed=0` (also over tailscale)
+- [x] Log in to tailscale, approve the exit node, disable key expiry
+- [x] Reboot test: state `running`, SSH over tailscale, firewall, watchdog, updates and outnode are back
+- [x] Password and root login refused, SSH blocked from another network
+- [x] Exit node from a client: traffic and DNS go through it, about 200 Mbit/s (same LAN)
+- [ ] Exit node from a client in another network
+- [ ] IPv6 through the outnode: no answer in the test
+- [ ] Crash tests (kernel panic, frozen system, hard reset): done only on `orsinode`
+- [ ] Unplug the Ethernet cable, then the power, and check that it comes back
+- [ ] Test the second port (`end0`)
