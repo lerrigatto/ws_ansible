@@ -1,0 +1,3 @@
+---
+# Networks that may log in over ssh with a password. Everyone else needs a key.
+ssh_password_networks: []

@@ -11,6 +11,10 @@
       tags:
         - no-sleep
         - power
+    - role: ssh-password-policy
+      tags:
+        - ssh
+        - network
     - role: tailscale
       tags:
         - tailscale
