@@ -1,0 +1,13 @@
+---
+tailscale_hostname: "{{ inventory_hostname }}"
+
+# Route all traffic of the tailnet clients that select this host
+tailscale_exit_node: false
+
+# Interfaces that get the UDP GRO tuning recommended for exit nodes (kernel >= 6.2)
+# https://tailscale.com/kb/1320/performance-best-practices
+tailscale_gro_interfaces: []
+
+# Optional. Without it the role prints a login link.
+# Do not commit it: pass it with -e @file or vault.
+tailscale_authkey: ""

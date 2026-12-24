@@ -1,0 +1,13 @@
+---
+- import_tasks: system.yml
+  tags: system
+- import_tasks: ssh.yml
+  tags: ssh
+- import_tasks: firewall.yml
+  tags: firewall
+- import_tasks: updates.yml
+  tags: updates
+- import_tasks: hardening.yml
+  tags: hardening
+- import_tasks: resilience.yml
+  tags: resilience

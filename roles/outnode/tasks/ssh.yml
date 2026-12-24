@@ -1,0 +1,21 @@
+---
+- name: "Check that there is a key before disabling passwords"
+  assert:
+    that: outnode_ssh_keys | length > 0
+    fail_msg: "outnode_ssh_keys is empty: this would lock you out"
+
+- name: "Install the authorized keys"
+  ansible.posix.authorized_key:
+    user: "{{ outnode_user }}"
+    key: "{{ outnode_ssh_keys | join('\n') }}"
+    exclusive: yes
+  become: yes
+
+- name: "Harden sshd"
+  template:
+    src: 00-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    mode: "0644"
+    validate: "/usr/sbin/sshd -t -f %s"
+  notify: "Reload ssh"
+  become: yes

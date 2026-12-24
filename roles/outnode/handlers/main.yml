@@ -1,0 +1,39 @@
+---
+- name: "Reload ssh"
+  systemd:
+    name: ssh.service
+    state: reloaded
+  become: yes
+
+# Never restart it: the stop action flushes every table, tailscale included
+- name: "Reload nftables"
+  systemd:
+    name: nftables.service
+    state: reloaded
+  become: yes
+
+- name: "Reload systemd manager"
+  systemd:
+    daemon_reexec: yes
+  become: yes
+
+- name: "Restart resolved"
+  systemd:
+    name: systemd-resolved.service
+    state: restarted
+  become: yes
+
+- name: "Apply sysctl"
+  systemd:
+    name: systemd-sysctl.service
+    state: restarted
+  become: yes
+
+- name: "Remount root"
+  command: "mount -o remount /"
+  become: yes
+
+- name: "Reload units"
+  systemd:
+    daemon_reload: yes
+  become: yes

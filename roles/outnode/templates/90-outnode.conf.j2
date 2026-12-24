@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# Reboot 10s after a kernel crash instead of hanging
+kernel.panic = 10
+kernel.panic_on_oops = 1
+
+kernel.kptr_restrict = 1
+
+# The glob covers the interfaces that exist when this is applied, "default" the later ones
+net.ipv4.conf.*.send_redirects = 0
+net.ipv4.conf.*.accept_redirects = 0
+net.ipv6.conf.*.accept_redirects = 0

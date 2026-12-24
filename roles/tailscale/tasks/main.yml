@@ -1,0 +1,5 @@
+---
+- import_tasks: install.yml
+- import_tasks: exit-node.yml
+  when: tailscale_exit_node
+- import_tasks: login.yml

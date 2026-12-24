@@ -1,0 +1,73 @@
+---
+- name: "Read tailscale status"
+  command: "tailscale status --json"
+  register: tailscale_status_cmd
+  changed_when: false
+  check_mode: no
+  become: yes
+
+- name: "Read tailscale preferences"
+  command: "tailscale debug prefs"
+  register: tailscale_prefs_cmd
+  changed_when: false
+  check_mode: no
+  become: yes
+
+- name: "Parse tailscale state"
+  set_fact:
+    tailscale_status: "{{ tailscale_status_cmd.stdout | from_json }}"
+    tailscale_prefs: "{{ tailscale_prefs_cmd.stdout | from_json }}"
+
+- name: "Set tailscale hostname and exit node"
+  command: >-
+    tailscale set
+    --hostname={{ tailscale_hostname }}
+    --advertise-exit-node={{ tailscale_exit_node | bool | lower }}
+  when: >-
+    tailscale_prefs.Hostname != tailscale_hostname or
+    ('0.0.0.0/0' in (tailscale_prefs.AdvertiseRoutes or [])) != (tailscale_exit_node | bool)
+  become: yes
+
+- name: "Log in with the auth key"
+  command: >-
+    tailscale up
+    --auth-key=file:/dev/stdin
+    --hostname={{ tailscale_hostname }}
+    --advertise-exit-node={{ tailscale_exit_node | bool | lower }}
+  args:
+    stdin: "{{ tailscale_authkey }}"
+  when:
+    - tailscale_status.BackendState == 'NeedsLogin'
+    - tailscale_authkey | length > 0
+  no_log: true
+  become: yes
+
+# It cannot finish without the browser: it only makes tailscaled create the link
+- name: "Request a login link"
+  command: >-
+    tailscale up --timeout=10s
+    --hostname={{ tailscale_hostname }}
+    --advertise-exit-node={{ tailscale_exit_node | bool | lower }}
+  when:
+    - tailscale_status.BackendState == 'NeedsLogin'
+    - tailscale_authkey | length == 0
+    - not tailscale_status.AuthURL
+  register: tailscale_up
+  failed_when: tailscale_up.rc != 0 and 'login.tailscale.com' not in tailscale_up.stderr
+  become: yes
+
+- name: "Read tailscale status again"
+  command: "tailscale status --json"
+  register: tailscale_final_cmd
+  changed_when: false
+  check_mode: no
+  become: yes
+
+- name: "Show tailscale state"
+  debug:
+    msg: >-
+      {{ tailscale_hostname }}: {{ state.BackendState }}
+      {{ (state.TailscaleIPs or []) | join(' ') }}
+      {{ ('- log in at ' ~ state.AuthURL) if state.AuthURL else '' }}
+  vars:
+    state: "{{ tailscale_final_cmd.stdout | from_json }}"

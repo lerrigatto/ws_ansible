@@ -1,0 +1,58 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Offline = the router does not answer (cable, DHCP or network card problem).
+# When only the internet is down there is nothing to fix here: just wait.
+# Times come from the uptime, because the clock can jump after a power cut.
+RESTART_AFTER={{ outnode_offline_restart * 60 }}
+REBOOT_AFTER={{ outnode_offline_reboot * 60 }}
+STATE=/run/outnode-netcheck
+mkdir -p "$STATE"
+now=$(cut -d. -f1 /proc/uptime)
+
+# failing_for <name>: seconds since the first failure of this check
+failing_for() {
+    [ -s "$STATE/$1" ] || echo "$now" > "$STATE/$1"
+    echo $((now - $(cat "$STATE/$1")))
+}
+
+router_ok() {
+    gateway=$(ip -4 route show default | awk '{ print $3; exit }')
+    [ -n "$gateway" ] || return 1
+    ping -c 3 -W 2 -q "$gateway" > /dev/null 2>&1 && return 0
+    # Some routers do not answer to ping
+    ping -c 3 -W 2 -q 1.1.1.1 > /dev/null 2>&1
+}
+
+if ! router_ok; then
+    rm -f "$STATE/tailscale"
+    offline=$(failing_for router)
+    echo "router unreachable for ${offline}s"
+    if [ "$offline" -ge "$REBOOT_AFTER" ]; then
+        echo "rebooting"
+        systemctl reboot
+    elif [ "$offline" -ge "$RESTART_AFTER" ] && [ ! -e "$STATE/restarted" ]; then
+        echo "restarting the network"
+        touch "$STATE/restarted"
+        systemctl restart systemd-networkd.service
+    fi
+    exit 0
+fi
+rm -f "$STATE/router" "$STATE/restarted"
+
+# Internet works but tailscale does not. "Stopped" is a choice, leave it alone.
+if ping -c 3 -W 2 -q 1.1.1.1 > /dev/null 2>&1; then
+    status=$(timeout 20 tailscale status --json --peers=false 2> /dev/null |
+        jq -r '"\(.BackendState) \(.Self.Online)"')
+    case "$status" in
+        "Running true" | Stopped* | NeedsLogin* | NeedsMachineAuth*) rm -f "$STATE/tailscale" ;;
+        *)
+            offline=$(failing_for tailscale)
+            echo "tailscale offline for ${offline}s ($status)"
+            if [ "$offline" -ge "$RESTART_AFTER" ]; then
+                echo "restarting tailscale"
+                rm -f "$STATE/tailscale"
+                systemctl restart tailscaled.service
+            fi
+            ;;
+    esac
+fi

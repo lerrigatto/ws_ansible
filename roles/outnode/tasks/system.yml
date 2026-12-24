@@ -1,0 +1,27 @@
+---
+- name: "Set timezone"
+  community.general.timezone:
+    name: "{{ outnode_timezone }}"
+  become: yes
+
+# The community images follow the nightly repository
+- name: "Use the stable armbian repository"
+  replace:
+    path: /etc/apt/sources.list.d/armbian.sources
+    regexp: 'https?://beta\.armbian\.com'
+    replace: 'https://apt.armbian.com'
+  register: outnode_armbian_repo
+  become: yes
+
+- name: "Update apt cache for the stable repository"
+  apt:
+    update_cache: yes
+  when: outnode_armbian_repo is changed
+  become: yes
+
+- name: "Hold the kernel packages"
+  dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: "{{ outnode_held_packages }}"
+  become: yes

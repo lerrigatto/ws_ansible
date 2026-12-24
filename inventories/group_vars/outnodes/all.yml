@@ -1,0 +1,8 @@
+---
+outnode_ssh_keys:
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP3Bu9SZR80/JsIN0k6VcLq2rIPSBGJxpC/r8jM2Gr0r SqualoGigi"
+
+tailscale_exit_node: true
+tailscale_gro_interfaces:
+  - end0
+  - enp1s0

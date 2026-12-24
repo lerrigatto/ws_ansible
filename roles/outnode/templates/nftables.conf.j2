@@ -1,0 +1,31 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# No "flush ruleset" here: it would delete the tables that tailscale creates.
+# Only input is filtered: exit node traffic is forwarded, tailscale handles it.
+
+table inet outnode
+delete table inet outnode
+
+table inet outnode {
+	chain input {
+		type filter hook input priority filter; policy drop;
+
+		ct state established,related accept
+		ct state invalid drop
+		iifname "lo" accept
+
+		# The tailnet: ssh, and the DNS of the exit node clients.
+		# Limit who can connect in the tailscale access rules.
+		iifname "tailscale0" accept
+
+		ip protocol icmp icmp type echo-request accept
+		meta l4proto ipv6-icmp accept
+		ip6 saddr fe80::/10 udp dport 546 accept comment "DHCPv6 client"
+		udp dport {{ outnode_tailscale_port }} accept comment "tailscale direct connections"
+
+		# ssh from the LAN
+		ip saddr { {{ outnode_ssh_networks | join(', ') }} } tcp dport 22 accept
+
+		counter comment "dropped"
+	}
+}

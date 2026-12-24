@@ -1,0 +1,92 @@
+---
+# --- Filesystem
+- name: "Limit the writes that a power cut can lose"
+  replace:
+    path: /etc/fstab
+    regexp: '^(\S+\s+/\s+ext4\s+\S*)commit=\d+'
+    replace: '\g<1>commit={{ outnode_commit_interval }}'
+  notify: "Remount root"
+  become: yes
+
+- name: "Find the root device"
+  command: "findmnt -no SOURCE /"
+  register: outnode_root
+  changed_when: false
+  check_mode: no
+
+- name: "Read the root filesystem settings"
+  command: "tune2fs -l {{ outnode_root.stdout }}"
+  register: outnode_ext4
+  changed_when: false
+  check_mode: no
+  become: yes
+
+# Armbian uses writeback: after a crash a file can contain garbage.
+# The data mode changes at the next boot, it can't change on a remount.
+- name: "Write the data before the metadata"
+  command: "tune2fs -o journal_data_ordered {{ outnode_root.stdout }}"
+  when: "'journal_data_ordered' not in outnode_ext4.stdout"
+  become: yes
+
+- name: "Go read-only on filesystem errors"
+  command: "tune2fs -e remount-ro {{ outnode_root.stdout }}"
+  when: outnode_ext4.stdout is not search('Errors behavior:\s+Remount read-only')
+  become: yes
+
+# --- Boot
+- name: "Set the kernel arguments"
+  lineinfile:
+    path: /boot/armbianEnv.txt
+    regexp: '^extraargs='
+    line: "extraargs={{ outnode_kernel_args }}"
+  become: yes
+
+# --- Services
+- name: "Create the service drop-in directories"
+  file:
+    path: "/etc/systemd/system/{{ item }}.service.d"
+    state: directory
+    mode: "0755"
+  loop: "{{ outnode_critical_services }}"
+  become: yes
+
+- name: "Always restart the critical services"
+  template:
+    src: always-restart.conf.j2
+    dest: "/etc/systemd/system/{{ item }}.service.d/always-restart.conf"
+    mode: "0644"
+  loop: "{{ outnode_critical_services }}"
+  notify: "Reload units"
+  become: yes
+
+# --- Network
+- name: "Install jq"
+  apt:
+    pkg: jq
+    state: present
+  become: yes
+
+- name: "Install the network check"
+  template:
+    src: outnode-netcheck.sh.j2
+    dest: /usr/local/sbin/outnode-netcheck
+    mode: "0755"
+  become: yes
+
+- name: "Install the network check units"
+  template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop:
+    - outnode-netcheck.service
+    - outnode-netcheck.timer
+  become: yes
+
+- name: "Enable the network check"
+  systemd:
+    name: outnode-netcheck.timer
+    enabled: yes
+    state: started
+    daemon_reload: yes
+  become: yes

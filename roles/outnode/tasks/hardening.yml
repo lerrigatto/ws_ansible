@@ -1,0 +1,44 @@
+---
+- name: "Create the drop-in directories"
+  file:
+    path: "/etc/systemd/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - system.conf.d
+    - resolved.conf.d
+  become: yes
+
+- name: "Enable the hardware watchdog"
+  template:
+    src: watchdog.conf.j2
+    dest: /etc/systemd/system.conf.d/watchdog.conf
+    mode: "0644"
+  notify: "Reload systemd manager"
+  become: yes
+
+- name: "Disable LLMNR and mDNS"
+  template:
+    src: resolved.conf.j2
+    dest: /etc/systemd/resolved.conf.d/outnode.conf
+    mode: "0644"
+  notify: "Restart resolved"
+  become: yes
+
+- name: "Configure the kernel settings"
+  template:
+    src: 90-outnode.conf.j2
+    dest: /etc/sysctl.d/90-outnode.conf
+    mode: "0644"
+  notify: "Apply sysctl"
+  become: yes
+
+# Masked, so that a package upgrade or dbus does not start them again
+- name: "Disable the services that are not needed"
+  systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: no
+    masked: yes
+  loop: "{{ outnode_disabled_services }}"
+  become: yes
