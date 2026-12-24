@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Recover the network when the outnode is offline
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/outnode-netcheck
+TimeoutStartSec=90

@@ -1,0 +1,22 @@
+---
+- name: "Install nftables"
+  apt:
+    pkg: nftables
+    state: present
+  become: yes
+
+- name: "Configure the firewall"
+  template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    mode: "0755"
+    validate: "/usr/sbin/nft -c -f %s"
+  notify: "Reload nftables"
+  become: yes
+
+- name: "Enable the firewall"
+  systemd:
+    name: nftables.service
+    enabled: yes
+    state: started
+  become: yes

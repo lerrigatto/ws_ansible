@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+# Key-only ssh. The user password still works for sudo and the serial console.
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AuthenticationMethods publickey
+AllowUsers {{ outnode_user }}
+X11Forwarding no
+MaxAuthTries 4
+LoginGraceTime 30

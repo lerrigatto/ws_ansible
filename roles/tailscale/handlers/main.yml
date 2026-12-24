@@ -1,0 +1,11 @@
+---
+- name: "Apply tailscale sysctl"
+  command: "sysctl -p /etc/sysctl.d/99-tailscale.conf"
+  become: yes
+
+- name: "Restart tailscale-gro"
+  systemd:
+    name: tailscale-gro.service
+    state: restarted
+    daemon_reload: yes
+  become: yes

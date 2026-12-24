@@ -1,0 +1,12 @@
+---
+# Playbook: tailscale outnodes
+# This will configure the Radxa E20C boards as tailscale exit nodes
+
+- hosts: outnodes
+  roles:
+    - role: outnode
+      tags: outnode
+    - role: tailscale
+      tags:
+        - tailscale
+        - network

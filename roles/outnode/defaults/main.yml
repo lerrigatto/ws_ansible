@@ -1,0 +1,46 @@
+---
+outnode_timezone: "Europe/Rome"
+
+outnode_user: "{{ ansible_user }}"
+# Only these keys can log in: any other key of the user is removed
+outnode_ssh_keys: []
+# Networks that can reach ssh, on top of the tailscale interface
+outnode_ssh_networks:
+  - 192.168.1.0/24
+
+# Packages that must not change with a normal upgrade
+outnode_held_packages:
+  - linux-image-edge-rockchip64
+  - linux-dtb-edge-rockchip64
+
+outnode_tailscale_port: 41641
+
+# Never installed by the automatic updates (regular expressions)
+outnode_no_auto_update:
+  - "linux-image-"
+  - "linux-dtb-"
+  - "linux-u-boot-"
+
+# The board restarts when systemd stops answering. The E20C supports up to 44s.
+outnode_watchdog: "30s"
+
+outnode_disabled_services:
+  - wpa_supplicant.service
+  - armbian-firstrun-gui.service
+
+# Seconds of writes that a power cut can lose (armbian uses 120)
+outnode_commit_interval: 5
+
+# Kernel arguments: repair the filesystem at boot without asking, and reboot
+# instead of waiting at a prompt when the early boot fails
+outnode_kernel_args: "fsck.repair=yes panic=10"
+
+# Always restarted, without giving up after some failures
+outnode_critical_services:
+  - systemd-networkd
+  - tailscaled
+  - ssh
+
+# Minutes offline before restarting the network services, then the board
+outnode_offline_restart: 10
+outnode_offline_reboot: 60
