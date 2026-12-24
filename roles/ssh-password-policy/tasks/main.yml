@@ -1,0 +1,9 @@
+---
+- name: "Limit ssh password login to the allowed networks"
+  template:
+    src: 10-password-policy.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-password-policy.conf
+    mode: "0644"
+    validate: "/usr/sbin/sshd -t -f %s"
+  notify: "Reload ssh"
+  become: yes

@@ -1,0 +1,6 @@
+---
+- name: "Reload ssh"
+  systemd:
+    name: ssh.service
+    state: reloaded
+  become: yes
