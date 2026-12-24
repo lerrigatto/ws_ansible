@@ -47,5 +47,15 @@ with the lid closed) and on tailscale. SSH accepts passwords only from
 - `./run_laptops.sh`
 - on the first run, open the tailscale login link it prints
 
+## Lint
+CI (`.github/workflows/lint.yml`) runs a syntax check and `ansible-lint` on every pull
+request. To run it locally, in a virtualenv:
+
+    pip install -r requirements-lint.txt
+    ansible-galaxy collection install -r requirements.yml
+    ansible-lint --offline
+
+Older findings are listed in `.ansible-lint-ignore`. When you fix one, delete its line.
+
 ## Attributions
 Where necessary, you will find an ATTRIBUTION file detailing the source and licences of other people code.
