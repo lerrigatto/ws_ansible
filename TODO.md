@@ -55,13 +55,14 @@ Do every step on the first one, then repeat on the second.
 - [x] UDP GRO tuning with `ethtool` (`tailscale-gro.service`)
 - [x] `tailscale up --advertise-exit-node`, sign in, approve the exit node
 - [x] Disable key expiry for the node
-- [ ] Test from a client: public IP, DNS, IPv6, throughput
+- [x] Test from a client: public IP and DNS ok, about 100 Mbit/s
+- [ ] IPv6 through the outnode: no answer in the test, check if the home line has it
 
 ## Harden (role `outnode`)
 - [x] SSH only from 192.168.1.0/24 and the tailnet (nftables)
 - [x] Reboot test: SSH, firewall and outnode come back without help
 - [x] Logs already in RAM (armbian-ramlog, 50 MB) with a 20 MB journal limit
-- [ ] Test SSH over the tailnet
+- [x] Test SSH over the tailnet (from another network)
 - [x] Firewall: default deny for everything else inbound
 - [x] Automatic security updates for Debian and Tailscale (kernel excluded)
 - [x] Reboot on kernel panic (tested with a real one, SSH back after 40s)
