@@ -7,6 +7,8 @@
   roles:
     - role: laptop-base
       tags: base
+    - role: time-sync
+      tags: time
     - role: no-sleep
       tags:
         - no-sleep

@@ -1,0 +1,13 @@
+---
+- name: "Install systemd-timesyncd"
+  apt:
+    pkg: systemd-timesyncd
+    state: present
+  become: yes
+
+- name: "Keep the clock synchronized"
+  systemd:
+    name: systemd-timesyncd.service
+    enabled: yes
+    state: started
+  become: yes
