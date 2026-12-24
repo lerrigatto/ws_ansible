@@ -1,0 +1,7 @@
+---
+# Findings that predate CI are listed per file and rule in .ansible-lint-ignore.
+# Fix some, then delete their lines there; do not add new ones.
+exclude_paths:
+  - .github/
+  - .k3s/ # submodule, not checked out in CI
+  - k3s_env.yml # imports .k3s
