@@ -24,7 +24,7 @@ already on the new address; several services are still configured for the old on
 |---|---|---|
 | `eno1` | `10.0.0.100/24`, gw `10.0.0.1` | Main LAN. Old `192.168.1.100/24` gw `192.168.1.254` left commented in `/etc/network/interfaces`. |
 | `eno2` | `192.168.2.2/24` static (to be moved to DHCP, left down; enable with `ifup eno2`, e.g. from iLO) | Was the VPN tunnel link, now retired (VPN is on the router). Cabled to the main LAN: 10.0.0.x hosts show in its neighbour table. |
-| `tailscale0` | `100.78.230.108` | Tailnet `tail2af015.ts.net`; Tailscale manages `/etc/resolv.conf` (MagicDNS). No advertised routes. |
+| `tailscale0` | `100.78.230.108` | Tailnet `tail2af015.ts.net`; Its DNS is off (`--accept-dns=false`): it refused public names on 2026-12-26. No advertised routes. |
 
 ## Active services
 

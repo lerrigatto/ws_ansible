@@ -90,3 +90,29 @@
     install_recommends: false
     update_cache: true
     cache_valid_time: 3600
+
+# On a host that had Docker before, the packages remove the links made above.
+- name: Block and stop the system-wide Docker again
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    masked: true
+    state: stopped
+    daemon_reload: true
+  loop:
+    - docker.socket
+    - docker.service
+    - containerd.service
+
+- name: Look for the system-wide Docker's bridge
+  ansible.builtin.stat:
+    path: /sys/class/net/docker0
+  register: ci_runner_docker_bridge
+
+# Its firewall chains only filter forwarded traffic and go away at the next reboot.
+- name: Undo the system-wide Docker's network changes
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - ip link delete docker0
+    - sysctl -w net.ipv4.ip_forward=0
+  when: ci_runner_docker_bridge.stat.exists
+  changed_when: true

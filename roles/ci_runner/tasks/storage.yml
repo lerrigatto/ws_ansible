@@ -5,8 +5,8 @@
     name: "{{ ci_runner_zvol }}"
     state: present
     extra_zfs_properties:
-      volsize: "{{ ci_runner_zvol_bytes }}"
-      refreservation: 0
+      volsize: "{{ ci_runner_zvol_bytes | string }}"
+      refreservation: "0"
       sync: disabled
 
 - name: Format the volume
