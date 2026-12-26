@@ -122,3 +122,19 @@ Not managed: app installs under `/opt` (Sonarr, Radarr, Prowlarr, FlareSolverr,
 Homepage), vendor apt repos (jellyfin, nodesource, tailscale), `navidrome.service`
 and the jellyfin drop-in, Samba (stock `smb.conf`), ZFS. Packer 1.7.1 is installed
 but orphaned: its HashiCorp repo is commented out since the trixie upgrade.
+
+## CI runner
+
+Role `ci_runner`: a VM (`ci-runner-vm.service`, 2 vCPU, 5 GB RAM) with one GitHub
+Actions runner for the private repo `automationrise/miramuseo-template`, label `bacilla`.
+Install or update it with `./run_ci_runner.sh`.
+
+- **Only private repos.** On a public one, any pull request could run code here.
+- The disk is on ZFS (`backup/ci-runner`, 60 GB quota): `/` is a USB flash drive.
+- The VM cannot reach bacilla, the LAN or the tailnet (`IPAddressDeny` in the unit).
+- The VM persists between jobs; containers, volumes and the checkout are removed before
+  and after each one. Do not send jobs with production secrets here.
+- Boot log: `/backup/ci-runner/console.log`. Shell, from bacilla (needs your SSH agent
+  forwarded): `ssh -o ProxyCommand='socat - VSOCK-CONNECT:3:22' runner@ci-runner`
+- Remove: `systemctl disable --now ci-runner-vm`, `zfs destroy backup/ci-runner`, delete
+  the runner in the repo settings, and drop the role from `servers_env.yml`.

@@ -26,3 +26,5 @@
       tags: [media]
     - role: k3s_decommission
       tags: [k3s]
+    - role: ci_runner
+      tags: [ci-runner]

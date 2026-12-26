@@ -1,0 +1,91 @@
+#cloud-config
+users:
+  - name: runner
+    shell: /bin/bash
+    lock_passwd: true
+    # Same as GitHub's runners: setup actions install packages with sudo.
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys: {{ (ci_runner_ssh_keys.content | b64decode).splitlines()
+      | map('trim') | reject('match', '^(#.*)?$') | list | to_json }}
+ssh_pwauth: false
+
+swap:
+  filename: /swapfile
+  size: 4294967296
+
+package_update: true
+packages:
+  - build-essential
+  - ca-certificates
+  - curl
+  - git
+  - jq
+  - rsync
+  - unzip
+  - zip
+
+write_files:
+  # Shell access from the host only, without a network port.
+  - path: /etc/systemd/system/sshd-vsock.socket
+    content: |
+      [Socket]
+      ListenStream=vsock::22
+      Accept=yes
+      [Install]
+      WantedBy=sockets.target
+  - path: /etc/systemd/system/sshd-vsock@.service
+    content: |
+      [Service]
+      ExecStart=-/usr/sbin/sshd -i
+      StandardInput=socket
+      RuntimeDirectory=sshd
+      RuntimeDirectoryPreserve=yes
+  # Runs before and after every job, so no job sees another one's site or database.
+  - path: /usr/local/bin/ci-runner-cleanup.sh
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      docker ps -aq | xargs -r docker rm -f >/dev/null
+      docker volume prune -af >/dev/null
+      docker network prune -f >/dev/null
+      rm -f "$HOME/.ddev/project_list.yaml"
+      if [ -n "${GITHUB_WORKSPACE:-}" ] && [ -d "$GITHUB_WORKSPACE" ]; then
+        sudo find "$GITHUB_WORKSPACE" -mindepth 1 -delete
+      fi
+      # Keep the images: pulling them is slow. Drop them only when space is short.
+      used=$(df --output=pcent / | tail -1 | tr -dc 0-9)
+      if [ "$used" -gt 80 ]; then docker system prune -af >/dev/null; fi
+      exit 0
+  - path: /root/setup-runner
+    permissions: "0700"
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      install -m 0755 -d /etc/apt/keyrings
+      curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+      echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable" \
+        > /etc/apt/sources.list.d/docker.list
+      apt-get update
+      apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+      usermod -aG docker runner
+
+      install -d -o runner -g runner /opt/actions-runner
+      cd /opt/actions-runner
+      curl -fsSL -o /tmp/runner.tgz https://github.com/actions/runner/releases/download/v{{ ci_runner_version }}/actions-runner-linux-x64-{{ ci_runner_version }}.tar.gz
+      echo "{{ ci_runner_sha256 }}  /tmp/runner.tgz" | sha256sum -c -
+      sudo -u runner tar xzf /tmp/runner.tgz
+      rm /tmp/runner.tgz
+      ./bin/installdependencies.sh
+      printf '%s\n' \
+        ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/bin/ci-runner-cleanup.sh \
+        ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/bin/ci-runner-cleanup.sh >> .env
+      sudo -u runner ./config.sh --unattended --replace --name bacilla --labels {{ ci_runner_label }} \
+        --url https://github.com/{{ ci_runner_repo }} --token {{ ci_runner_token }}
+      ./svc.sh install runner
+      ./svc.sh start
+
+runcmd:
+  - systemctl daemon-reload
+  - systemctl enable --now sshd-vsock.socket
+  - /root/setup-runner
+  - rm -f /root/setup-runner

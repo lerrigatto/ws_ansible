@@ -1,0 +1,25 @@
+---
+# One VM, one self-hosted GitHub Actions runner, one private repository.
+# Never point this at a public repository: any pull request could run code here.
+ci_runner_repo: automationrise/miramuseo-template
+ci_runner_label: bacilla
+
+# On the ZFS pool, not on /: the system disk is a USB flash drive.
+ci_runner_dataset: backup/ci-runner
+ci_runner_dir: /backup/ci-runner
+ci_runner_quota: 60G
+
+ci_runner_disk_size: 45G
+ci_runner_memory_mb: 5120
+ci_runner_cpus: 2
+ci_runner_vsock_cid: 3
+
+ci_runner_image_url: https://cloud-images.ubuntu.com/releases/noble/release-20261213/ubuntu-24.04-server-cloudimg-amd64.img
+ci_runner_image_sha256: ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2
+ci_runner_version: 2.339.1
+ci_runner_sha256: 54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f
+
+# Only needed to build the VM (valid for an hour). run_ci_runner.sh sets it.
+ci_runner_token: "{{ lookup('ansible.builtin.env', 'CI_RUNNER_TOKEN') }}"
+# Throw the VM away and build a new one.
+ci_runner_rebuild: false
