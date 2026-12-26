@@ -109,3 +109,18 @@
   ansible.builtin.wait_for:
     path: "/run/user/{{ ci_runner_uid }}/bus"
     timeout: 30
+
+# timeout exits 0 when the connection opens. The router answers this host on port 80.
+- name: Check that jobs cannot reach this host or the router
+  ansible.builtin.command:
+    argv: [timeout, "3", bash, -c, "exec 3<>/dev/tcp/{{ item }}"]
+  become: true
+  become_user: "{{ ci_runner_user }}"
+  loop:
+    - 127.0.0.1/22
+    - "{{ lan_address }}/22"
+    - "{{ lan_gateway }}/80"
+    - "{{ tailscale_ip }}/22"
+  register: ci_runner_reach
+  changed_when: false
+  failed_when: ci_runner_reach.rc == 0

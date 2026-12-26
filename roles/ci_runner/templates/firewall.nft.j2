@@ -14,8 +14,6 @@ table inet ci_runner {
 
 	chain jobs {
 		ct state established,related accept
-		# This host's resolver is Tailscale's.
-		ip daddr 100.100.100.100 meta l4proto { tcp, udp } th dport 53 accept
 		# DDEV's router and the ports Docker picks for containers.
 		oifname "lo" ip daddr 127.0.0.0/8 tcp dport { 443, {{ ci_runner_ddev_http_port }}, 8025-8027, 9323-9324, 32768-60999 } accept
 		oifname "lo" reject

@@ -45,13 +45,6 @@
         remote_src: true
         creates: "{{ ci_runner_home }}/actions-runner/config.sh"
 
-    - name: Write the runner's environment
-      ansible.builtin.template:
-        src: runner.env.j2
-        dest: "{{ ci_runner_home }}/actions-runner/.env"
-        mode: "0600"
-      notify: Restart the runner
-
     - name: Check for a registration
       ansible.builtin.stat:
         path: "{{ ci_runner_home }}/actions-runner/.runner"
@@ -81,6 +74,14 @@
         chdir: "{{ ci_runner_home }}/actions-runner"
         creates: "{{ ci_runner_home }}/actions-runner/.runner"
       no_log: true
+
+    # After registering, which writes its own version of this file.
+    - name: Write the runner's environment
+      ansible.builtin.template:
+        src: runner.env.j2
+        dest: "{{ ci_runner_home }}/actions-runner/.env"
+        mode: "0600"
+      notify: Restart the runner
 
     - name: Install the runner service
       ansible.builtin.template:
