@@ -1,0 +1,111 @@
+---
+- name: Create the runner user
+  ansible.builtin.user:
+    name: "{{ ci_runner_user }}"
+    home: "{{ ci_runner_home }}"
+    shell: /bin/bash
+    password: "!"
+  register: ci_runner_account
+
+- name: Set permissions on the home folder
+  ansible.builtin.file:
+    path: "{{ ci_runner_home }}"
+    state: directory
+    owner: "{{ ci_runner_user }}"
+    group: "{{ ci_runner_user }}"
+    mode: "0700"
+
+- name: Read the container UID ranges
+  ansible.builtin.slurp:
+    src: /etc/subuid
+  register: ci_runner_subuid_file
+
+- name: Find the runner's container UID range
+  ansible.builtin.set_fact:
+    ci_runner_uid: "{{ ci_runner_account.uid }}"
+    ci_runner_subuid: "{{ (ci_runner_subuid_file.content | b64decode).splitlines()
+      | select('match', ci_runner_user ~ ':') | map('split', ':') | first }}"
+
+# A cron job would run outside the confinement below.
+- name: Forbid cron jobs
+  ansible.builtin.lineinfile:
+    path: /etc/cron.deny
+    line: "{{ ci_runner_user }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the firewall rules
+  ansible.builtin.template:
+    src: firewall.nft.j2
+    dest: /etc/ci-runner.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: nft -c -f %s
+  notify: Restart the firewall rules
+
+- name: Install the firewall service
+  ansible.builtin.template:
+    src: ci-runner-firewall.service.j2
+    dest: /etc/systemd/system/ci-runner-firewall.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the firewall rules
+
+- name: Create the folders for the limits
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "user@{{ ci_runner_uid }}.service"
+    - "user-{{ ci_runner_uid }}.slice"
+
+- name: Hide this host's data from jobs
+  ansible.builtin.template:
+    src: user-service.conf.j2
+    dest: "/etc/systemd/system/user@{{ ci_runner_uid }}.service.d/ci-runner.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the user session
+
+- name: Limit CPU, disk and memory
+  ansible.builtin.template:
+    src: user-slice.conf.j2
+    dest: "/etc/systemd/system/user-{{ ci_runner_uid }}.slice.d/ci-runner.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the user session
+
+- name: Let DDEV's router use port 443
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_unprivileged_port_start
+    value: "443"
+    sysctl_file: /etc/sysctl.d/60-ci-runner.conf
+
+- name: Start the firewall rules now and at boot
+  ansible.builtin.systemd_service:
+    name: ci-runner-firewall
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Apply changed rules and limits before anything runs
+  ansible.builtin.meta: flush_handlers
+
+- name: Start the user session at boot
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger {{ ci_runner_user }}"
+    creates: "/var/lib/systemd/linger/{{ ci_runner_user }}"
+
+- name: Wait for the user session
+  ansible.builtin.wait_for:
+    path: "/run/user/{{ ci_runner_uid }}/bus"
+    timeout: 30

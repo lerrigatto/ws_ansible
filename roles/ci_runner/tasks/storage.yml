@@ -1,0 +1,23 @@
+---
+# sync=disabled: nothing here is worth keeping, and raidz sync writes are slow.
+- name: Create the ZFS volume
+  community.general.zfs:
+    name: "{{ ci_runner_zvol }}"
+    state: present
+    extra_zfs_properties:
+      volsize: "{{ ci_runner_zvol_bytes }}"
+      refreservation: 0
+      sync: disabled
+
+- name: Format the volume
+  community.general.filesystem:
+    dev: "/dev/zvol/{{ ci_runner_zvol }}"
+    fstype: ext4
+
+- name: Mount the volume
+  ansible.posix.mount:
+    path: "{{ ci_runner_home }}"
+    src: "/dev/zvol/{{ ci_runner_zvol }}"
+    fstype: ext4
+    opts: noatime,nodev,nofail,x-systemd.requires=zfs-volumes.target
+    state: mounted

@@ -1,0 +1,98 @@
+---
+- name: Install the cleanup script
+  ansible.builtin.template:
+    src: ci-runner-cleanup.sh.j2
+    dest: /usr/local/bin/ci-runner-cleanup.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Set up the runner as its user
+  become: true
+  become_user: "{{ ci_runner_user }}"
+  environment:
+    HOME: "{{ ci_runner_home }}"
+    XDG_RUNTIME_DIR: "/run/user/{{ ci_runner_uid }}"
+  block:
+    - name: Create the runner folders
+      ansible.builtin.file:
+        path: "{{ ci_runner_home }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - actions-runner
+        - .config/systemd/user
+
+    # The runner updates itself, so this is only the first version.
+    - name: Check for an installed runner
+      ansible.builtin.stat:
+        path: "{{ ci_runner_home }}/actions-runner/config.sh"
+      register: ci_runner_installed
+
+    - name: Download the runner
+      ansible.builtin.get_url:
+        url: "https://github.com/actions/runner/releases/download/v{{ ci_runner_version }}/\
+          actions-runner-linux-{{ ci_runner_arch }}-{{ ci_runner_version }}.tar.gz"
+        dest: "{{ ci_runner_home }}/actions-runner.tar.gz"
+        checksum: "sha256:{{ ci_runner_sha256 }}"
+        mode: "0600"
+      when: not ci_runner_installed.stat.exists
+
+    - name: Unpack the runner
+      ansible.builtin.unarchive:
+        src: "{{ ci_runner_home }}/actions-runner.tar.gz"
+        dest: "{{ ci_runner_home }}/actions-runner"
+        remote_src: true
+        creates: "{{ ci_runner_home }}/actions-runner/config.sh"
+
+    - name: Write the runner's environment
+      ansible.builtin.template:
+        src: runner.env.j2
+        dest: "{{ ci_runner_home }}/actions-runner/.env"
+        mode: "0600"
+      notify: Restart the runner
+
+    - name: Check for a registration
+      ansible.builtin.stat:
+        path: "{{ ci_runner_home }}/actions-runner/.runner"
+      register: ci_runner_registration
+
+    - name: Require a registration token
+      ansible.builtin.assert:
+        that: ci_runner_token | length > 0
+        fail_msg: The runner is not registered yet. Use ./run_ci_runner.sh.
+        quiet: true
+      when: not ci_runner_registration.stat.exists
+
+    - name: Register the runner
+      ansible.builtin.command:
+        argv:
+          - ./config.sh
+          - --unattended
+          - --replace
+          - --name
+          - "{{ ci_runner_name }}"
+          - --labels
+          - "{{ ci_runner_label }}"
+          - --url
+          - "https://github.com/{{ ci_runner_repo }}"
+          - --token
+          - "{{ ci_runner_token }}"
+        chdir: "{{ ci_runner_home }}/actions-runner"
+        creates: "{{ ci_runner_home }}/actions-runner/.runner"
+      no_log: true
+
+    - name: Install the runner service
+      ansible.builtin.template:
+        src: actions-runner.service.j2
+        dest: "{{ ci_runner_home }}/.config/systemd/user/actions-runner.service"
+        mode: "0644"
+      notify: Restart the runner
+
+    - name: Start the runner now and at boot
+      ansible.builtin.systemd_service:
+        name: actions-runner
+        scope: user
+        enabled: true
+        state: started
+        daemon_reload: true

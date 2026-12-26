@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+# No rules, no jobs.
+Requires=ci-runner-firewall.service
+After=ci-runner-firewall.service
+RequiresMountsFor={{ ci_runner_home }}
+
+[Service]
+{% for path in ci_runner_hidden_paths %}
+InaccessiblePaths=-{{ path }}
+{% endfor %}

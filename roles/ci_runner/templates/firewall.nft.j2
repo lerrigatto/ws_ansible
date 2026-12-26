@@ -1,0 +1,25 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# Jobs may use the internet, but not this host's services, the LAN or the tailnet.
+# Containers are covered too: rootless Docker sends their traffic as the same user.
+
+table inet ci_runner
+delete table inet ci_runner
+
+table inet ci_runner {
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid { {{ ci_runner_uid }}, {{ ci_runner_subuid[1] }}-{{ ci_runner_subuid[1] | int + ci_runner_subuid[2] | int - 1 }} } jump jobs
+	}
+
+	chain jobs {
+		ct state established,related accept
+		# This host's resolver is Tailscale's.
+		ip daddr 100.100.100.100 meta l4proto { tcp, udp } th dport 53 accept
+		# DDEV's router and the ports Docker picks for containers.
+		oifname "lo" ip daddr 127.0.0.0/8 tcp dport { 443, {{ ci_runner_ddev_http_port }}, 8025-8027, 9323-9324, 32768-60999 } accept
+		oifname "lo" reject
+		ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 } reject
+		ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } reject
+	}
+}

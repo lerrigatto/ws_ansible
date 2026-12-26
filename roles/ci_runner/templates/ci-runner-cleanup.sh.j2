@@ -1,0 +1,20 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Runs before and after every job, so no job sees another one's site or database.
+
+docker ps -aq | xargs -r docker rm -f >/dev/null
+docker volume prune -af >/dev/null
+docker network prune -f >/dev/null
+rm -f "$HOME/.ddev/project_list.yaml"
+
+# Containers leave files owned by their own UIDs: delete as root of the user namespace.
+if [ -n "${GITHUB_WORKSPACE:-}" ] && [ -d "$GITHUB_WORKSPACE" ]; then
+  unshare --map-root-user --map-auto find "$GITHUB_WORKSPACE" -mindepth 1 -delete
+fi
+
+# Keep the images, pulling them is slow. Drop them only when space is short.
+used=$(df --output=pcent "$HOME" | tail -1 | tr -dc 0-9)
+if [ "$used" -gt 80 ]; then
+  docker system prune -af >/dev/null
+fi
+exit 0
