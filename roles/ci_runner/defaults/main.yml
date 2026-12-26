@@ -27,18 +27,18 @@ ci_runner_ddev_http_port: 8081
 ci_runner_token: "{{ lookup('ansible.builtin.env', 'CI_RUNNER_TOKEN') }}"
 
 # Jobs run as an ordinary user, who could otherwise read what is world-readable here.
+# Not all of /etc: jobs need its users, DNS, certificates and PHP settings. Add the
+# folder of any new service that keeps a secret there. Units can hold secrets too.
 ci_runner_hidden_paths:
   - /backup
   - /home
   - /opt
-  - /etc/homepage
   - /etc/navidrome
+  - /etc/rancher
+  - /etc/samba
+  - /etc/systemd/system
   - /etc/transmission-daemon
-  - /etc/systemd/system/k3s-node.service
+  - /etc/wireguard
   - /run/tailscale
   - /var/backups
-  - /var/lib/jellyfin
-  - /var/lib/navidrome
-  - /var/lib/prowlarr
-  - /var/lib/radarr
-  - /var/lib/sonarr
+  - /var/lib
