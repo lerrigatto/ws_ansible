@@ -1,0 +1,67 @@
+---
+- name: Require a registration token
+  ansible.builtin.assert:
+    that: ci_runner_token | length > 0
+    fail_msg: Building the VM needs a registration token. Use ./run_ci_runner.sh.
+    quiet: true
+
+- name: Check whether the VM service exists
+  ansible.builtin.stat:
+    path: /etc/systemd/system/ci-runner-vm.service
+  register: ci_runner_unit
+
+- name: Stop the old VM
+  ansible.builtin.systemd_service:
+    name: ci-runner-vm
+    state: stopped
+  when: ci_runner_unit.stat.exists
+
+- name: Download the Ubuntu cloud image
+  ansible.builtin.get_url:
+    url: "{{ ci_runner_image_url }}"
+    dest: "{{ ci_runner_dir }}/base-{{ ci_runner_image_sha256[:12] }}.img"
+    checksum: "sha256:{{ ci_runner_image_sha256 }}"
+    owner: ci-runner
+    group: ci-runner
+    mode: "0400"
+
+- name: Read the SSH keys allowed on this host
+  ansible.builtin.slurp:
+    src: "/home/{{ ansible_user }}/.ssh/authorized_keys"
+  register: ci_runner_ssh_keys
+
+- name: Write the cloud-init files
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ci_runner_dir }}/{{ item }}"
+    owner: ci-runner
+    group: ci-runner
+    mode: "0600"
+  loop:
+    - user-data
+    - meta-data
+    - network-config
+  no_log: true
+
+- name: Pack the cloud-init files
+  ansible.builtin.command:
+    cmd: cloud-localds --network-config=network-config seed.img user-data meta-data
+    chdir: "{{ ci_runner_dir }}"
+  become: true
+  become_user: ci-runner
+  changed_when: true
+
+- name: Remove the old disk
+  ansible.builtin.file:
+    path: "{{ ci_runner_dir }}/disk.qcow2"
+    state: absent
+
+- name: Create the VM disk
+  ansible.builtin.command:
+    cmd: >-
+      qemu-img create -q -f qcow2 -F qcow2
+      -b base-{{ ci_runner_image_sha256[:12] }}.img disk.qcow2 {{ ci_runner_disk_size }}
+    chdir: "{{ ci_runner_dir }}"
+    creates: "{{ ci_runner_dir }}/disk.qcow2"
+  become: true
+  become_user: ci-runner
