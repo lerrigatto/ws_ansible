@@ -125,16 +125,23 @@ but orphaned: its HashiCorp repo is commented out since the trixie upgrade.
 
 ## CI runner
 
-Role `ci_runner`: a VM (`ci-runner-vm.service`, 2 vCPU, 5 GB RAM) with one GitHub
-Actions runner for the private repo `automationrise/miramuseo-template`, label `bacilla`.
-Install or update it with `./run_ci_runner.sh`.
+Role `ci_runner`: one GitHub Actions runner for the private repo
+`automationrise/miramuseo-template`, label `bacilla`. It runs as the user `ci-runner`,
+with its own rootless Docker and DDEV. Install or update it with `./run_ci_runner.sh`.
 
 - **Only private repos.** On a public one, any pull request could run code here.
-- The disk is on ZFS (`backup/ci-runner`, 60 GB quota): `/` is a USB flash drive.
-- The VM cannot reach bacilla, the LAN or the tailnet (`IPAddressDeny` in the unit).
-- The VM persists between jobs; containers, volumes and the checkout are removed before
-  and after each one. Do not send jobs with production secrets here.
-- Boot log: `/backup/ci-runner/console.log`. Shell, from bacilla (needs your SSH agent
-  forwarded): `ssh -o ProxyCommand='socat - VSOCK-CONNECT:3:22' runner@ci-runner`
-- Remove: `systemctl disable --now ci-runner-vm`, `zfs destroy backup/ci-runner`, delete
-  the runner in the repo settings, and drop the role from `servers_env.yml`.
+- Everything it writes is on a ZFS volume (`backup/ci-runner`, 60 GiB, mounted on
+  `/srv/ci-runner`): `/` is a USB flash drive.
+- Jobs have no sudo. Containers run as unprivileged users, and the system-wide Docker is
+  masked: it would add firewall rules and hand out root.
+- `/etc/ci-runner.nft` blocks jobs from this host's services, the LAN and the tailnet.
+  This host's data folders are hidden from them (`ci_runner_hidden_paths`).
+- Jobs share this host's kernel, and the runner's home persists between them. Containers,
+  volumes and the checkout are removed before and after each job. Do not send jobs with
+  production secrets here.
+- Jobs cannot install packages. Add what they need to `roles/ci_runner/tasks/packages.yml`.
+- Logs: `sudo journalctl _UID=$(id -u ci-runner)`. Shell:
+  `sudo machinectl shell ci-runner@` (needs `systemd-container`).
+- Remove: `sudo loginctl disable-linger ci-runner`, stop `user@<uid>`, unmount
+  `/srv/ci-runner`, `sudo zfs destroy backup/ci-runner`, delete the user, delete the runner in the
+  repo settings, and drop the role from `servers_env.yml`.

@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Firewall rules for CI jobs
+# nftables.service flushes every rule when it restarts: load ours again.
+After=nftables.service
+PartOf=nftables.service
+Before=user@{{ ci_runner_uid }}.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/ci-runner.nft
+
+[Install]
+WantedBy=multi-user.target

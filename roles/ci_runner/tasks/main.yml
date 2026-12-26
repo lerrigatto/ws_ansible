@@ -1,61 +1,16 @@
 ---
-- name: Install QEMU
-  ansible.builtin.apt:
-    name:
-      - qemu-system-x86
-      - qemu-utils
-      - cloud-image-utils
-      - socat
-    install_recommends: false
+- name: Prepare the storage
+  ansible.builtin.import_tasks: storage.yml
+  when: ci_runner_manage_storage | bool
 
-- name: Create the runner user
-  ansible.builtin.user:
-    name: ci-runner
-    system: true
-    create_home: false
-    home: /nonexistent
-    shell: /usr/sbin/nologin
+- name: Install the packages
+  ansible.builtin.import_tasks: packages.yml
 
-# sync=disabled: nothing on this disk is worth keeping, and raidz sync writes are slow.
-- name: Create the ZFS dataset
-  community.general.zfs:
-    name: "{{ ci_runner_dataset }}"
-    state: present
-    extra_zfs_properties:
-      quota: "{{ ci_runner_quota }}"
-      sync: disabled
-      recordsize: 64K
-      atime: "off"
+- name: Create and confine the user
+  ansible.builtin.import_tasks: user.yml
 
-- name: Set permissions on the VM folder
-  ansible.builtin.file:
-    path: "{{ ci_runner_dir }}"
-    state: directory
-    owner: ci-runner
-    group: ci-runner
-    mode: "0700"
+- name: Set up rootless Docker and DDEV
+  ansible.builtin.import_tasks: docker.yml
 
-- name: Look for an existing VM disk
-  ansible.builtin.stat:
-    path: "{{ ci_runner_dir }}/disk.qcow2"
-  register: ci_runner_disk
-
-- name: Build the VM
-  ansible.builtin.include_tasks: build.yml
-  when: ci_runner_rebuild | bool or not ci_runner_disk.stat.exists
-
-- name: Install the VM service
-  ansible.builtin.template:
-    src: ci-runner-vm.service.j2
-    dest: /etc/systemd/system/ci-runner-vm.service
-    owner: root
-    group: root
-    mode: "0644"
-  notify: Restart the runner VM
-
-- name: Start the VM now and at boot
-  ansible.builtin.systemd_service:
-    name: ci-runner-vm
-    enabled: true
-    state: started
-    daemon_reload: true
+- name: Set up the runner
+  ansible.builtin.import_tasks: runner.yml

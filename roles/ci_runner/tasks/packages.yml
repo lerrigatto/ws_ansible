@@ -1,0 +1,92 @@
+---
+# Only the runner's own rootless Docker may run. A system-wide one would add
+# firewall rules and give root to whoever can use its socket.
+- name: Keep the system-wide Docker from ever starting
+  ansible.builtin.file:
+    src: /dev/null
+    dest: "/etc/systemd/system/{{ item }}"
+    state: link
+    force: true
+  loop:
+    - docker.service
+    - docker.socket
+    - containerd.service
+  register: ci_runner_masked
+
+- name: Create the apt keyring folder
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download the Docker and DDEV apt keys
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "/etc/apt/keyrings/{{ item.name }}.asc"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - name: docker
+      url: https://download.docker.com/linux/debian/gpg
+    - name: ddev
+      url: https://packages.ddev.com/public/gpg.key
+
+- name: Add the Docker and DDEV apt sources
+  ansible.builtin.copy:
+    content: |
+      Types: deb
+      URIs: {{ item.uri }}
+      Suites: {{ item.suite }}
+      Components: {{ item.component }}
+      Signed-By: /etc/apt/keyrings/{{ item.name }}.asc
+    dest: "/etc/apt/sources.list.d/{{ item.name }}.sources"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - name: docker
+      uri: https://download.docker.com/linux/debian
+      suite: "{{ ansible_facts['distribution_release'] }}"
+      component: stable
+    - name: ddev
+      uri: https://packages.ddev.com/public/deb/ubuntu
+      suite: stable
+      component: main
+
+- name: Install Docker, DDEV and what the lint job needs
+  ansible.builtin.apt:
+    name:
+      - acl
+      - ca-certificates
+      - composer
+      - containerd.io
+      - curl
+      - dbus-user-session
+      - ddev
+      - docker-buildx-plugin
+      - docker-ce
+      - docker-ce-cli
+      - docker-ce-rootless-extras
+      - docker-compose-plugin
+      - git
+      - iptables
+      - jq
+      - libicu76
+      - nftables
+      - php8.4-cli
+      - php8.4-curl
+      - php8.4-gd
+      - php8.4-intl
+      - php8.4-mbstring
+      - php8.4-xml
+      - php8.4-zip
+      - rsync
+      - slirp4netns
+      - uidmap
+      - unzip
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600

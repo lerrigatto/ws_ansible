@@ -1,0 +1,41 @@
+---
+- name: Set up the runner user's Docker and DDEV
+  become: true
+  become_user: "{{ ci_runner_user }}"
+  environment:
+    HOME: "{{ ci_runner_home }}"
+    XDG_RUNTIME_DIR: "/run/user/{{ ci_runner_uid }}"
+    DOCKER_HOST: "unix:///run/user/{{ ci_runner_uid }}/docker.sock"
+  block:
+    - name: Install rootless Docker
+      ansible.builtin.command:
+        cmd: dockerd-rootless-setuptool.sh install
+        chdir: "{{ ci_runner_home }}"
+        creates: "{{ ci_runner_home }}/.config/systemd/user/docker.service"
+
+    - name: Start rootless Docker now and at boot
+      ansible.builtin.systemd_service:
+        name: docker
+        scope: user
+        enabled: true
+        state: started
+
+    # The CA stays in the runner's home: no system-wide trust is needed.
+    - name: Create DDEV's certificate authority
+      ansible.builtin.command:
+        cmd: mkcert -install
+        chdir: "{{ ci_runner_home }}"
+        creates: "{{ ci_runner_home }}/.local/share/mkcert/rootCA.pem"
+      environment:
+        TRUST_STORES: none
+
+    # With bind mounts, rootless Docker makes DDEV run as root inside the container,
+    # which wp-cli refuses. This way it runs as a normal user, as on GitHub's runners.
+    # Set on every run: DDEV creates the file itself, and a job could change it.
+    - name: Configure DDEV
+      ansible.builtin.command:
+        cmd: >-
+          ddev config global --router-http-port={{ ci_runner_ddev_http_port }}
+          --no-bind-mounts=true --instrumentation-opt-in=false
+        chdir: "{{ ci_runner_home }}"
+      changed_when: false

@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+[Unit]
+Description=GitHub Actions runner for {{ ci_runner_repo }}
+After=docker.service
+Wants=docker.service
+
+[Service]
+WorkingDirectory={{ ci_runner_home }}/actions-runner
+ExecStart={{ ci_runner_home }}/actions-runner/run.sh
+Restart=always
+RestartSec=10
+KillMode=process
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target
