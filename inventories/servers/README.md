@@ -158,23 +158,36 @@ Ansible needs Go and an SSH key that can read the private repo. The role builds
     ./run_walletsync.sh                  # install or update
     ./run_walletsync.sh --check --diff   # drift check, changes nothing
 
-Secrets are not in this repo. To install or replace them, put one or more of these files
-in a private folder outside every repo, then give the folder to the script:
+### Secrets
 
-| File | Content | Needed by |
+Secrets are not in this repo. You collect them by hand, one time, in a private folder on
+the computer that runs Ansible, outside every repo. Then the script copies them to the
+server. Do not copy anything to bacilla by hand.
+
+| File | Needed by | Where to get it |
 |---|---|---|
-| `wallet-token` | API token, one line | `walletsync.timer` |
-| `google-key.json` | service account key | `walletsync.timer` |
-| `backup-recipients` | **public** age key (`age1...`) | `walletsync-backup.timer` |
-| `rclone.conf` | section `[gdrive]` | `walletsync-backup.timer` |
-| `fix-transfers.toml` | rules for the manual command `fix-transfers` | nothing, optional |
+| `wallet-token` | `walletsync.timer` | Wallet web app, Settings: generate an API token |
+| `google-key.json` | `walletsync.timer` | Google Cloud: enable the Sheets API, create a service account, then a JSON key for it. Share the Sheet with its e-mail address as Editor |
+| `backup-recipients` | `walletsync-backup.timer` | **public** age key (`age1...`) of a key pair made on your computer |
+| `rclone.conf` | `walletsync-backup.timer` | section `[gdrive]` of an rclone configuration made on your computer |
+| `fix-transfers.toml` | nothing, optional | rules for the manual command `fix-transfers` |
 
+For the two backup files, `deploy/README.md` in the walletsync repo has the commands
+(section 4, "Prepare the keys" and "Prepare rclone"). On a Mac:
+
+    mkdir -m 700 ~/walletsync-secrets
+    pbpaste > ~/walletsync-secrets/wallet-token    # after you copy the token
+    mv ~/Downloads/KEY.json ~/walletsync-secrets/google-key.json
+    grep -o 'age1[a-z0-9]*' walletsync-backup.key > ~/walletsync-secrets/backup-recipients
     WALLETSYNC_SECRETS_DIR=~/walletsync-secrets ./run_walletsync.sh
+
+Keep the originals (token, JSON key, private age key, `rclone.conf`) in a password manager.
+To replace one secret, do the same with only that file in the folder.
 
 They go to `/etc/walletsync` (root only), and the output does not show them. Delete the
 folder after the run. Later runs without the folder keep the secrets on the server.
 
-First installation:
+### First installation
 
 1. Run the script with the secrets folder. No timer starts.
 2. Do section 3, "First run", of `deploy/README.md` in the walletsync repo, but not its
