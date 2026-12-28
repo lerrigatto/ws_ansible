@@ -28,3 +28,6 @@
       tags: [k3s]
     - role: ci_runner
       tags: [ci-runner]
+    # Only with ./run_walletsync.sh: it needs Go and access to a private repo.
+    - role: walletsync
+      tags: [walletsync, never]

@@ -145,3 +145,41 @@ with its own rootless Docker and DDEV. Install or update it with `./run_ci_runne
 - Remove: `sudo loginctl disable-linger ci-runner`, stop `user@<uid>`, unmount
   `/srv/ci-runner`, `sudo zfs destroy backup/ci-runner`, delete the user, delete the runner in the
   repo settings, and drop the role from `servers_env.yml`.
+
+## walletsync
+
+Role `walletsync`: a nightly job from the private repo `lerrigatto/walletsync`, with a
+weekly encrypted backup. It is not part of `./run_servers.sh`. The computer that runs
+Ansible needs Go and an SSH key that can read the private repo. The role builds
+`master` from GitHub, so push a change before you deploy it.
+
+    ./run_walletsync.sh                  # install or update
+    ./run_walletsync.sh --check --diff   # drift check, changes nothing
+
+Secrets are not in this repo. To install or replace them, put one or more of these files
+in a private folder outside every repo, then give the folder to the script:
+
+| File | Content | Needed by |
+|---|---|---|
+| `wallet-token` | API token, one line | `walletsync.timer` |
+| `google-key.json` | service account key | `walletsync.timer` |
+| `backup-recipients` | **public** age key (`age1...`) | `walletsync-backup.timer` |
+| `rclone.conf` | section `[gdrive]` | `walletsync-backup.timer` |
+| `fix-transfers.toml` | rules for the manual command `fix-transfers` | nothing, optional |
+
+    WALLETSYNC_SECRETS_DIR=~/walletsync-secrets ./run_walletsync.sh
+
+They go to `/etc/walletsync` (root only), and the output does not show them. Delete the
+folder after the run. Later runs without the folder keep the secrets on the server.
+
+First installation:
+
+1. Run the script with the secrets folder. No timer starts.
+2. Do section 3, "First run", of `deploy/README.md` in the walletsync repo, but not its
+   `systemctl enable` command.
+3. Add `walletsync.timer` to `walletsync_timers` in `inventories/host_vars/bacilla.yml` and
+   run the script again.
+4. Do the same for the backup: `sudo systemctl start walletsync-backup.service`, then add
+   `walletsync-backup.timer`.
+
+A timer that is not in `walletsync_timers` is stopped at the next run.
