@@ -16,6 +16,13 @@ ci_runner_zvol_bytes: 64424509440 # 60 GiB
 
 ci_runner_memory_max: 5G
 
+# Keep in step with .ddev/config.yaml and ci.yml in the repository above. Kinsta's
+# version decides it. Debian has only one PHP, so this comes from packages.sury.org.
+ci_runner_php_version: "8.6"
+
+ci_runner_composer_version: 2.11.4
+ci_runner_composer_sha256: 564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de
+
 ci_runner_version: 2.339.1
 ci_runner_arch: x64
 ci_runner_sha256: 54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f
