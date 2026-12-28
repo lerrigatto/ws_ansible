@@ -1,0 +1,32 @@
+---
+# Runs on the computer that runs Ansible, also with --check, so that --check can compare
+# the result with the server.
+- name: Build on this computer
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  block:
+    - name: Get the source
+      ansible.builtin.git:
+        repo: "{{ walletsync_repo }}"
+        dest: "{{ walletsync_cache }}/src"
+        version: "{{ walletsync_version }}"
+        force: true
+      register: walletsync_source
+      changed_when: false
+
+    # The same commit gives the same file, so the server changes only when the code does.
+    - name: Compile
+      ansible.builtin.command:
+        argv: [go, build, -trimpath, -o, "{{ walletsync_cache }}/bin/", ./cmd/walletsync]
+        chdir: "{{ walletsync_cache }}/src"
+      environment:
+        CGO_ENABLED: "0"
+        GOOS: linux
+        GOARCH: "{{ walletsync_goarch[ansible_facts['architecture']] }}"
+        GOBIN: ""
+      changed_when: false
+
+- name: Show the version
+  ansible.builtin.debug:
+    msg: "walletsync {{ walletsync_version }} is commit {{ walletsync_source.after }}"

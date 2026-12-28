@@ -45,6 +45,7 @@ ci_runner_hidden_paths:
   - /etc/samba
   - /etc/systemd/system
   - /etc/transmission-daemon
+  - /etc/walletsync
   - /etc/wireguard
   - /run/tailscale
   - /var/backups

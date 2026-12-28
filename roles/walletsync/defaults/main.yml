@@ -1,0 +1,33 @@
+---
+# This repo is public and walletsync is private. The units, the backup script and the
+# settings come from deploy/ in the walletsync repo, so they are not copied here.
+walletsync_repo: git@github.com:lerrigatto/walletsync.git
+walletsync_version: master
+
+# On the computer that runs Ansible: checkout and compiled program.
+walletsync_cache: "{{ lookup('ansible.builtin.env', 'HOME') }}/.cache/ws_ansible/walletsync"
+
+# Folder on the computer that runs Ansible, outside every repo, with one or more of the
+# files in the two lists below. Only needed to install or replace them: without a
+# file here, the one on the server does not change.
+walletsync_secrets_dir: "{{ lookup('ansible.builtin.env', 'WALLETSYNC_SECRETS_DIR') }}"
+
+# Timers that must run. The others are stopped and disabled.
+walletsync_timers: []
+
+walletsync_secret_files:
+  walletsync.timer:
+    - wallet-token
+    - google-key.json
+  walletsync-backup.timer:
+    - backup-recipients
+    - rclone.conf
+
+# Installed in the same way when given, but no timer needs them. Ansible never runs
+# fix-transfers: it can change data in Wallet, so it is only for manual use.
+walletsync_optional_files:
+  - fix-transfers.toml
+
+walletsync_goarch:
+  x86_64: amd64
+  aarch64: arm64

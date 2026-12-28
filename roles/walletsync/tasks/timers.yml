@@ -1,0 +1,30 @@
+---
+- name: Look for the secrets on the server
+  ansible.builtin.stat:
+    path: "/etc/walletsync/{{ item }}"
+    get_checksum: false
+  loop: "{{ walletsync_secret_files.values() | flatten }}"
+  register: walletsync_installed_secrets
+
+- name: Require the secrets of each timer that must run
+  ansible.builtin.assert:
+    that: walletsync_missing | length == 0
+    fail_msg: "Not in /etc/walletsync: {{ walletsync_missing | join(', ') }}. See inventories/servers/README.md."
+    quiet: true
+  vars:
+    walletsync_present: "{{ walletsync_installed_secrets.results
+      | selectattr('stat.exists') | selectattr('stat.size', 'defined')
+      | selectattr('stat.size', 'gt', 0) | map(attribute='item') }}"
+    walletsync_missing: "{{ walletsync_timers | map('extract', walletsync_secret_files)
+      | flatten | difference(walletsync_present) }}"
+  when: not ansible_check_mode
+
+# With --check on a new server, the timers do not exist yet.
+- name: Start or stop the timers, now and at boot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: "{{ item in walletsync_timers }}"
+    state: "{{ 'started' if item in walletsync_timers else 'stopped' }}"
+    daemon_reload: true
+  loop: "{{ walletsync_secret_files.keys() }}"
+  when: not (ansible_check_mode and walletsync_timer_units is changed)

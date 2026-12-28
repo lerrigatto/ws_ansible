@@ -1,0 +1,78 @@
+---
+- name: Install the tools for the backup
+  ansible.builtin.apt:
+    name:
+      - age
+      - ca-certificates
+      - rclone
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - path: /etc/walletsync
+      mode: "0700"
+    - path: /etc/sysusers.d
+      mode: "0755"
+    - path: /usr/local/lib/walletsync
+      mode: "0755"
+
+- name: Install the program and its files
+  ansible.builtin.copy:
+    src: "{{ walletsync_cache }}/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - src: bin/walletsync
+      dest: /usr/local/bin/walletsync
+      mode: "0755"
+    - src: src/deploy/backup.sh
+      dest: /usr/local/lib/walletsync/backup.sh
+      mode: "0755"
+    - src: src/deploy/walletsync.sysusers
+      dest: /etc/sysusers.d/walletsync.conf
+      mode: "0644"
+    - src: src/deploy/walletsync.env.example
+      dest: /etc/walletsync/walletsync.env
+      mode: "0600"
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Create the service user
+  ansible.builtin.command: systemd-sysusers /etc/sysusers.d/walletsync.conf
+  register: walletsync_sysusers
+  changed_when: "'Creating' in walletsync_sysusers.stderr ~ walletsync_sysusers.stdout"
+
+- name: Install the services
+  ansible.builtin.copy:
+    src: "{{ walletsync_cache }}/src/deploy/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - walletsync.service
+    - walletsync-backup.service
+  notify: Reload the walletsync units
+
+- name: Install the timers
+  ansible.builtin.copy:
+    src: "{{ walletsync_cache }}/src/deploy/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ walletsync_secret_files.keys() }}"
+  register: walletsync_timer_units
+  notify:
+    - Reload the walletsync units
+    - Restart the walletsync timers
