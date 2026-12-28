@@ -21,39 +21,65 @@
     group: root
     mode: "0755"
 
-- name: Download the Docker and DDEV apt keys
+- name: Download the Docker, DDEV and PHP apt keys
   ansible.builtin.get_url:
     url: "{{ item.url }}"
-    dest: "/etc/apt/keyrings/{{ item.name }}.asc"
+    dest: "/etc/apt/keyrings/{{ item.key }}"
     owner: root
     group: root
     mode: "0644"
   loop:
-    - name: docker
+    - key: docker.asc
       url: https://download.docker.com/linux/debian/gpg
-    - name: ddev
+    - key: ddev.asc
       url: https://packages.ddev.com/public/gpg.key
+    - key: sury-php.gpg
+      url: https://packages.sury.org/php/apt.gpg
 
-- name: Add the Docker and DDEV apt sources
+# The PHP repository also carries newer builds of Debian's own libraries.
+# Only PHP and the two packages it needs newer than Debian's come from it.
+- name: Limit what comes from the PHP repository
+  ansible.builtin.copy:
+    content: |
+      Package: *
+      Pin: origin packages.sury.org
+      Pin-Priority: 100
+
+      Package: php{{ ci_runner_php_version }}-* php-common libpcre2-*
+      Pin: origin packages.sury.org
+      Pin-Priority: 600
+    dest: /etc/apt/preferences.d/sury-php
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Add the Docker, DDEV and PHP apt sources
   ansible.builtin.copy:
     content: |
       Types: deb
       URIs: {{ item.uri }}
       Suites: {{ item.suite }}
       Components: {{ item.component }}
-      Signed-By: /etc/apt/keyrings/{{ item.name }}.asc
+      Signed-By: /etc/apt/keyrings/{{ item.key }}
     dest: "/etc/apt/sources.list.d/{{ item.name }}.sources"
     owner: root
     group: root
     mode: "0644"
   loop:
     - name: docker
+      key: docker.asc
       uri: https://download.docker.com/linux/debian
       suite: "{{ ansible_facts['distribution_release'] }}"
       component: stable
     - name: ddev
+      key: ddev.asc
       uri: https://packages.ddev.com/public/deb/ubuntu
       suite: stable
+      component: main
+    - name: sury-php
+      key: sury-php.gpg
+      uri: https://packages.sury.org/php
+      suite: "{{ ansible_facts['distribution_release'] }}"
       component: main
 
 - name: Install Docker, DDEV and what the lint job needs
@@ -61,7 +87,6 @@
     name:
       - acl
       - ca-certificates
-      - composer
       - containerd.io
       - curl
       - dbus-user-session
@@ -76,13 +101,13 @@
       - jq
       - libicu76
       - nftables
-      - php8.4-cli
-      - php8.4-curl
-      - php8.4-gd
-      - php8.4-intl
-      - php8.4-mbstring
-      - php8.4-xml
-      - php8.4-zip
+      - "php{{ ci_runner_php_version }}-cli"
+      - "php{{ ci_runner_php_version }}-curl"
+      - "php{{ ci_runner_php_version }}-gd"
+      - "php{{ ci_runner_php_version }}-intl"
+      - "php{{ ci_runner_php_version }}-mbstring"
+      - "php{{ ci_runner_php_version }}-xml"
+      - "php{{ ci_runner_php_version }}-zip"
       - rsync
       - slirp4netns
       - uidmap
@@ -90,6 +115,16 @@
     install_recommends: false
     update_cache: true
     cache_valid_time: 3600
+
+# Debian's own Composer fails on this PHP.
+- name: Install Composer
+  ansible.builtin.get_url:
+    url: "https://getcomposer.org/download/{{ ci_runner_composer_version }}/composer.phar"
+    dest: /usr/local/bin/composer
+    checksum: "sha256:{{ ci_runner_composer_sha256 }}"
+    owner: root
+    group: root
+    mode: "0755"
 
 # On a host that had Docker before, the packages remove the links made above.
 - name: Block and stop the system-wide Docker again

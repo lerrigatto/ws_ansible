@@ -140,6 +140,8 @@ with its own rootless Docker and DDEV. Install or update it with `./run_ci_runne
   volumes and the checkout are removed before and after each job. Do not send jobs with
   production secrets here.
 - Jobs cannot install packages. Add what they need to `roles/ci_runner/tasks/packages.yml`.
+- PHP comes from `packages.sury.org`, pinned so that nothing else does, except `php-common` and
+  `libpcre2`. Its version is `ci_runner_php_version`. Composer is the official build.
 - Logs: `sudo journalctl _UID=$(id -u ci-runner)`. Shell:
   `sudo machinectl shell ci-runner@` (needs `systemd-container`).
 - Remove: `sudo loginctl disable-linger ci-runner`, stop `user@<uid>`, unmount
