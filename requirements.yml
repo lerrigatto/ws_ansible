@@ -1,6 +1,13 @@
 ---
+# From GitHub, not galaxy.ansible.com: a Galaxy outage stopped CI. The versions are git tags.
 collections:
-  - name: ansible.posix
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
     version: 2.2.2
-  - name: community.general
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
     version: 14.1.0
+  # Needed by community.general.
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 1.1.5
