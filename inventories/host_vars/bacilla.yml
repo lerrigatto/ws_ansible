@@ -24,8 +24,8 @@ nfs_exports:
     options: rw,sync,no_subtree_check,all_squash,insecure,anonuid=1000,anongid=1001
 
 # Add each timer after its first manual run is correct (inventories/servers/README.md):
-#   - walletsync.timer
 #   - walletsync-backup.timer
-walletsync_timers: []
+walletsync_timers:
+  - walletsync.timer
 
 transmission_rpc_whitelist: "127.0.0.1,::1,10.0.0.*,100.*.*.*"
