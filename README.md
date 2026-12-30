@@ -42,9 +42,11 @@ with the lid closed) and on tailscale. SSH accepts passwords only from
   With `SSH_AUTH_SOCK` set to the 1Password agent:
   ```
   ssh-add -L | grep SqualoGigi > /tmp/squalogigi.pub
-  ssh-copy-id -f -i /tmp/squalogigi.pub marcello@flipmostro.local
+  ssh-copy-id -f -i /tmp/squalogigi.pub elacava@flipmostro.local
   ```
   Do this from the LAN. After that, Ansible connects over tailscale.
+  `elacava` must exist first, with a password and in the `sudo` group. It is hidden from the
+  gdm user list by `SystemAccount=true` in `/var/lib/AccountsService/users/elacava`.
 - `./run_laptops.sh`
 - on the first run, open the tailscale login link it prints
 - the `ricoh_sp201n` role builds the driver for the Ricoh SP 201N network printer. Only that
