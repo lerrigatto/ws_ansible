@@ -18,5 +18,5 @@ all:
     laptops:
       hosts:
         flipmostro:
-          ansible_host: 192.168.1.24
+          ansible_host: 100.122.164.11 # tailscale: the LAN address changes
           ansible_user: marcello
