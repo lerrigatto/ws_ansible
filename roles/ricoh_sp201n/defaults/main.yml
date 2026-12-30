@@ -1,0 +1,4 @@
+---
+ricoh_sp201n_uri: "socket://192.168.1.99:9100"
+ricoh_sp201n_queue: "Ricoh_SP_201N"
+ricoh_sp201n_src: "/usr/local/src/ricoh-sp201n"

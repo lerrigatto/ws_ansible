@@ -46,6 +46,9 @@ with the lid closed) and on tailscale. SSH accepts passwords only from
   ```
 - `./run_laptops.sh`
 - on the first run, open the tailscale login link it prints
+- the `ricoh_sp201n` role builds the driver for the Ricoh SP 201N network printer. Only that
+  part: `./run_laptops.sh --tags printer`. On a Mac: `brew install jbigkit`, then in
+  `roles/ricoh_sp201n/files` run `make` and `sudo make install`.
 
 ## Lint
 CI (`.github/workflows/lint.yml`) runs a syntax check and `ansible-lint` on every pull
