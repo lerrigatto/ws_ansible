@@ -1,0 +1,65 @@
+---
+# Ricoh has no Linux driver for this printer, so build a CUPS filter from source.
+
+- name: "Install the build dependencies"
+  ansible.builtin.apt:
+    name:
+      - cups
+      - ghostscript
+      - gcc
+      - make
+      - libc6-dev
+      - libcups2-dev
+      - libcupsimage2-dev
+      - libjbig-dev
+    install_recommends: false
+  become: true
+
+- name: "Create the source directory"
+  ansible.builtin.file:
+    path: "{{ ricoh_sp201n_src }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: "Copy the driver source"
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ ricoh_sp201n_src }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - Makefile
+    - rastertosp201n.c
+    - ricoh-sp201n.ppd.in
+  become: true
+
+- name: "Build the driver"
+  community.general.make:
+    chdir: "{{ ricoh_sp201n_src }}"
+    target: all
+  register: ricoh_sp201n_build
+  when: not ansible_check_mode
+  become: true
+
+- name: "Read the current print queue"
+  ansible.builtin.command: "lpstat -v {{ ricoh_sp201n_queue }}"
+  register: ricoh_sp201n_current
+  changed_when: false
+  failed_when: false # the queue does not exist on the first run
+  check_mode: false
+
+- name: "Install the filter and the print queue"
+  community.general.make:
+    chdir: "{{ ricoh_sp201n_src }}"
+    target: install
+    params:
+      PRINTER_URI: "{{ ricoh_sp201n_uri }}"
+      QUEUE: "{{ ricoh_sp201n_queue }}"
+  when:
+    - not ansible_check_mode
+    - ricoh_sp201n_build is changed or ricoh_sp201n_uri not in ricoh_sp201n_current.stdout
+  become: true

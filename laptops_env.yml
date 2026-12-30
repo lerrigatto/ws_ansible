@@ -21,3 +21,5 @@
       tags:
         - tailscale
         - network
+    - role: ricoh_sp201n
+      tags: printer
