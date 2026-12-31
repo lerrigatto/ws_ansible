@@ -1,6 +1,9 @@
 # {{ ansible_managed }}
 [Unit]
 Description=OpenChamber
+# No rules, no agents.
+Requires=openchamber-firewall.service
+After=openchamber-firewall.service
 Wants=network-online.target
 After=network-online.target
 RequiresMountsFor={{ openchamber_home }}
@@ -33,8 +36,6 @@ ProtectSystem=full
 {% for path in openchamber_hidden_paths %}
 InaccessiblePaths=-{{ path }}
 {% endfor %}
-IPAddressAllow=localhost
-IPAddressDeny={{ openchamber_denied_networks | join(' ') }}
 
 [Install]
 WantedBy=multi-user.target

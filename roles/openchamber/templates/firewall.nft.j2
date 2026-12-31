@@ -1,0 +1,21 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# Agents and updates may use the internet, but not the LAN, the tailnet or the other
+# services of this host. By user, so it also holds outside the units.
+
+table inet openchamber
+delete table inet openchamber
+
+table inet openchamber {
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid {{ openchamber_user }} jump agents
+	}
+
+	chain agents {
+		ct state established,related accept
+		oifname "lo" tcp dport { {{ openchamber_denied_local_ports | join(', ') }} } reject
+		ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } reject
+		ip6 daddr { fc00::/7, fe80::/10 } reject
+	}
+}

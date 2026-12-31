@@ -36,6 +36,28 @@ update_node() (
   switch_to node "$new"
 )
 
+# Starts a new OpenChamber with an empty home folder, until its OpenCode is ready.
+start_test() (
+  test_home=$(mktemp -d)
+  trap 'rm -rf "$test_home"' EXIT
+  HOME=$test_home OPENCHAMBER_UI_PASSWORD=$(openssl rand -hex 16) \
+    "$1" serve --foreground --port {{ openchamber_test_port }} >"$test_home/log" 2>&1 &
+  pid=$!
+  ready=1
+  for _ in {1..60}; do
+    sleep 2
+    kill -0 "$pid" 2>/dev/null || break
+    if curl -fs -m 5 http://127.0.0.1:{{ openchamber_test_port }}/health | jq -e .isOpenCodeReady >/dev/null; then
+      ready=0
+      break
+    fi
+  done
+  [ "$ready" -eq 0 ] || tail -n 20 "$test_home/log" >&2
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" || true # 143 after a normal stop
+  exit "$ready"
+)
+
 update_openchamber() (
   set -e
   new=$(npm view @openchamber/web@latest version)
@@ -45,7 +67,7 @@ update_openchamber() (
   rm -rf "app/$new"
   mkdir "app/$new"
   npm install --prefix "app/$new" --no-audit --no-fund --loglevel=error "@openchamber/web@$new"
-  "app/$new/node_modules/.bin/openchamber" --version >/dev/null
+  start_test "app/$new/node_modules/.bin/openchamber"
   switch_to app "$new"
 )
 

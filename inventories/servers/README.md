@@ -162,20 +162,22 @@ models run at cloud providers. Install it with `./run_openchamber.sh`.
   `/srv/openchamber`).
 - **Updates**: nothing is pinned. Every night at 04:30, `openchamber-update.timer` installs the
   latest Claude Code, OpenChamber and Node 24. A new version must start on this CPU, which has
-  no AVX, before it replaces the old one. A new OpenChamber or Node restarts the service, and
+  no AVX, before it replaces the old one. For OpenChamber, its OpenCode must also be ready. A new OpenChamber or Node restarts the service, and
   that stops running sessions. Claude Code also updates itself. Do not use the update button of
   OpenChamber: the timer does not see that version. Update now:
   `sudo systemctl start openchamber-update`. Result: `journalctl -u openchamber-update`.
 - Go back to the version before: point `/srv/openchamber/app/current` to the other folder in
   `/srv/openchamber/app` and restart `openchamber`. The next night updates it again.
-- Agents run as the user `openchamber`, without sudo. The unit hides this host's data folders
-  (`openchamber_hidden_paths`) and blocks the LAN and the tailnet. Agents can still reach the
-  services on this host's localhost, for example Sonarr and Transmission.
+- Agents run as the user `openchamber`, without sudo, SSH logins, cron jobs or user services.
+  The unit hides this host's data folders (`openchamber_hidden_paths`). `/etc/openchamber.nft`
+  blocks the LAN, the tailnet and this host's own services
+  (`openchamber_denied_local_ports`: add the port of any new service).
 - Logs: `sudo journalctl -u openchamber`.
-- Remove: `sudo tailscale serve --https=8443 off`, disable `openchamber.service` and
-  `openchamber-update.timer`, unmount `/srv/openchamber` and remove it from `/etc/fstab`,
-  `sudo zfs destroy backup/openchamber`, delete the user, and drop the role from
-  `servers_env.yml`. This deletes the sessions and all work that is not pushed.
+- Remove: `sudo tailscale serve --https=8443 off`, `sudo systemctl disable --now
+  openchamber openchamber-update.timer openchamber-firewall`, unmount `/srv/openchamber` and remove it from `/etc/fstab`,
+  `sudo zfs destroy backup/openchamber`, delete the user, `/etc/openchamber`,
+  `/etc/openchamber.nft`, `/etc/ssh/sshd_config.d/openchamber.conf` and the units, and drop the
+  role from `servers_env.yml`. This deletes the sessions and all work that is not pushed.
 
 ### First sign-in
 
