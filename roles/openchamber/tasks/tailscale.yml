@@ -17,7 +17,7 @@
     msg: >-
       Not published: this tailnet has no HTTPS certificates. Turn them on at
       https://login.tailscale.com/admin/dns and run this again.
-  when: not (openchamber_tailscale.stdout | from_json).CertDomains
+  when: (openchamber_tailscale.stdout | from_json).CertDomains | default([], true) | length == 0
 
 - name: Publish OpenChamber to the tailnet
   ansible.builtin.command:
@@ -28,7 +28,7 @@
       - "--https={{ openchamber_https_port }}"
       - "http://127.0.0.1:{{ openchamber_port }}"
   when:
-    - (openchamber_tailscale.stdout | from_json).CertDomains
+    - (openchamber_tailscale.stdout | from_json).CertDomains | default([], true) | length > 0
     - ('"http://127.0.0.1:' ~ openchamber_port ~ '"') not in openchamber_serve.stdout
       or (':' ~ openchamber_https_port ~ '"') not in openchamber_serve.stdout
   changed_when: true
