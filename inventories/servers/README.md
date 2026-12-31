@@ -148,6 +148,44 @@ with its own rootless Docker and DDEV. Install or update it with `./run_ci_runne
   `/srv/ci-runner`, `sudo zfs destroy backup/ci-runner`, delete the user, delete the runner in the
   repo settings, and drop the role from `servers_env.yml`.
 
+## OpenChamber
+
+Role `openchamber`: a web server that runs coding agents (OpenCode and Claude Code). The
+models run at cloud providers. Install it with `./run_openchamber.sh`.
+
+- Address: `https://bacilla.tail2af015.ts.net:8443`, only in the tailnet. The server itself
+  listens on localhost. Tailscale needs HTTPS certificates: turn them on one time at
+  <https://login.tailscale.com/admin/dns>. Without them the role installs everything, but
+  does not publish it.
+- Password: made on the server. Read it with `sudo cat /etc/openchamber/ui-password`.
+- Everything it writes is on a ZFS volume (`backup/openchamber`, 60 GiB, mounted on
+  `/srv/openchamber`).
+- **Updates**: nothing is pinned. Every night at 04:30, `openchamber-update.timer` installs the
+  latest Claude Code, OpenChamber and Node 24. A new version must start on this CPU, which has
+  no AVX, before it replaces the old one. A new OpenChamber or Node restarts the service, and
+  that stops running sessions. Claude Code also updates itself. Do not use the update button of
+  OpenChamber: the timer does not see that version. Update now:
+  `sudo systemctl start openchamber-update`. Result: `journalctl -u openchamber-update`.
+- Go back to the version before: point `/srv/openchamber/app/current` to the other folder in
+  `/srv/openchamber/app` and restart `openchamber`. The next night updates it again.
+- Agents run as the user `openchamber`, without sudo. The unit hides this host's data folders
+  (`openchamber_hidden_paths`) and blocks the LAN and the tailnet. Agents can still reach the
+  services on this host's localhost, for example Sonarr and Transmission.
+- Logs: `sudo journalctl -u openchamber`.
+- Remove: `sudo tailscale serve --https=8443 off`, disable `openchamber.service` and
+  `openchamber-update.timer`, unmount `/srv/openchamber` and remove it from `/etc/fstab`,
+  `sudo zfs destroy backup/openchamber`, delete the user, and drop the role from
+  `servers_env.yml`. This deletes the sessions and all work that is not pushed.
+
+### First sign-in
+
+1. Open the address and sign in with the password.
+2. In the terminal of OpenChamber, run `claude auth login`. Then connect Claude Agent in
+   Settings, Providers.
+3. Add the Ollama Cloud key in Settings, Providers.
+4. Connect GitHub in Settings, Integrations, then clone the first repository.
+5. Pair the Mac and the phone in Settings, Machines.
+
 ## walletsync
 
 Role `walletsync`: a nightly job from the private repo `lerrigatto/walletsync`, with a

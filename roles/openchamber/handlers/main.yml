@@ -1,0 +1,8 @@
+---
+# Stops the running sessions.
+- name: Restart OpenChamber
+  ansible.builtin.systemd_service:
+    name: openchamber
+    state: restarted
+    daemon_reload: true
+  when: not ansible_check_mode

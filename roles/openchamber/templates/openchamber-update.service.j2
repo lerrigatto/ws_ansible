@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Update OpenChamber, Claude Code and Node
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor={{ openchamber_home }}
+
+[Service]
+Type=oneshot
+User={{ openchamber_user }}
+WorkingDirectory={{ openchamber_home }}
+TimeoutStartSec=30min
+CPUWeight=20
+IOWeight=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+{% for path in openchamber_hidden_paths %}
+InaccessiblePaths=-{{ path }}
+{% endfor %}
+ExecStart=/usr/local/bin/openchamber-update
+# As root. "try": it does not start a stopped OpenChamber.
+ExecStopPost=+/bin/sh -c 'if [ -e {{ openchamber_home }}/.restart ]; then rm -f {{ openchamber_home }}/.restart; systemctl --no-block try-restart openchamber.service; fi'

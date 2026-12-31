@@ -1,0 +1,40 @@
+# {{ ansible_managed }}
+[Unit]
+Description=OpenChamber
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor={{ openchamber_home }}
+
+[Service]
+User={{ openchamber_user }}
+WorkingDirectory={{ openchamber_home }}
+LoadCredential=ui-password:/etc/openchamber/ui-password
+Environment=OPENCHAMBER_UI_PASSWORD_FILE=%d/ui-password
+Environment=PATH={{ openchamber_home }}/.local/bin:{{ openchamber_home }}/node/current/bin:{{ openchamber_home }}/go/bin:/usr/local/bin:/usr/bin:/bin
+Environment=SHELL=/bin/bash GOTOOLCHAIN=auto
+{% if openchamber_manage_tailscale | bool %}
+Environment=OPENCHAMBER_LAN_URL=https://{{ tailscale_fqdn }}:{{ openchamber_https_port }}
+{% endif %}
+ExecStart={{ openchamber_home }}/app/current/node_modules/.bin/openchamber serve --foreground --port {{ openchamber_port }}
+Restart=always
+RestartSec=5
+SuccessExitStatus=143
+# A command that uses too much memory is killed, not the server.
+OOMPolicy=continue
+
+# Media services come first.
+CPUWeight=50
+IOWeight=50
+MemoryMax={{ openchamber_memory_max }}
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+{% for path in openchamber_hidden_paths %}
+InaccessiblePaths=-{{ path }}
+{% endfor %}
+IPAddressAllow=localhost
+IPAddressDeny={{ openchamber_denied_networks | join(' ') }}
+
+[Install]
+WantedBy=multi-user.target

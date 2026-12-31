@@ -1,0 +1,25 @@
+---
+# Unlike the CI runner's volume, this one keeps work: sync stays on.
+- name: Create the ZFS volume
+  community.general.zfs:
+    name: "{{ openchamber_zvol }}"
+    state: present
+    extra_zfs_properties:
+      volsize: "{{ openchamber_zvol_bytes | string }}"
+      refreservation: "0"
+  register: openchamber_volume
+
+# With --check on a new server, the volume does not exist yet.
+- name: Format the volume
+  community.general.filesystem:
+    dev: "/dev/zvol/{{ openchamber_zvol }}"
+    fstype: ext4
+  when: not (ansible_check_mode and openchamber_volume is changed)
+
+- name: Mount the volume
+  ansible.posix.mount:
+    path: "{{ openchamber_home }}"
+    src: "/dev/zvol/{{ openchamber_zvol }}"
+    fstype: ext4
+    opts: noatime,nodev,nofail,x-systemd.requires=zfs-volumes.target
+    state: mounted

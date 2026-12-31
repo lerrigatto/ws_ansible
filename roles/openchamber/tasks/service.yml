@@ -1,0 +1,87 @@
+---
+- name: Create the settings folder
+  ansible.builtin.file:
+    path: /etc/openchamber
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# Made on the server, so it is never in this repo or in the output.
+- name: Generate the password of the web page
+  ansible.builtin.shell:
+    cmd: umask 077 && openssl rand -base64 24 > /etc/openchamber/ui-password
+    creates: /etc/openchamber/ui-password
+  notify: Restart OpenChamber
+
+- name: Install the update script
+  ansible.builtin.template:
+    src: openchamber-update.sh.j2
+    dest: /usr/local/bin/openchamber-update
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - openchamber-update.service
+    - openchamber-update.timer
+  register: openchamber_update_units
+
+- name: Install the OpenChamber service
+  ansible.builtin.template:
+    src: openchamber.service.j2
+    dest: /etc/systemd/system/openchamber.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: openchamber_unit
+  notify: Restart OpenChamber
+
+- name: Look for an installed version
+  ansible.builtin.stat:
+    path: "{{ openchamber_home }}/{{ item }}"
+  loop:
+    - app/current/node_modules/.bin/openchamber
+    - .local/bin/claude
+  register: openchamber_installed
+
+# Later versions come from the timer.
+- name: Install Node, OpenChamber and Claude Code
+  ansible.builtin.systemd_service:
+    name: openchamber-update.service
+    state: started
+    daemon_reload: true
+  when:
+    - not ansible_check_mode
+    - not (openchamber_installed.results | map(attribute='stat.exists') is all)
+
+# With --check on a new server, the units do not exist yet.
+- name: Start OpenChamber and the updates, now and at boot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop:
+    - openchamber.service
+    - openchamber-update.timer
+  when: not (ansible_check_mode and (openchamber_unit is changed or openchamber_update_units is changed))
+
+- name: Restart now if something changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait until OpenChamber answers
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ openchamber_port }}/health"
+  register: openchamber_health
+  until: openchamber_health is success
+  retries: 30
+  delay: 4
+  when: not ansible_check_mode
