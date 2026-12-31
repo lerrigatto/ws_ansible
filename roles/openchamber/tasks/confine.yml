@@ -1,0 +1,89 @@
+---
+# The limits are in the units. These are the ways to run a command outside them.
+- name: Forbid cron jobs
+  ansible.builtin.lineinfile:
+    path: /etc/cron.deny
+    line: "{{ openchamber_user }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Forbid SSH logins
+  ansible.builtin.copy:
+    content: |
+      DenyUsers {{ openchamber_user }}
+    dest: /etc/ssh/sshd_config.d/openchamber.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload SSH
+
+- name: Forbid user services
+  ansible.builtin.systemd_service:
+    name: "user@{{ openchamber_account.uid }}.service"
+    masked: true
+  when: openchamber_account.uid is defined
+
+- name: Install the firewall rules
+  ansible.builtin.template:
+    src: firewall.nft.j2
+    dest: /etc/openchamber.nft
+    owner: root
+    group: root
+    mode: "0644"
+    validate: nft -c -f %s
+  notify: Restart the OpenChamber firewall rules
+
+- name: Install the firewall service
+  ansible.builtin.template:
+    src: openchamber-firewall.service.j2
+    dest: /etc/systemd/system/openchamber-firewall.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: openchamber_firewall_unit
+  notify: Restart the OpenChamber firewall rules
+
+- name: Start the firewall rules now and at boot
+  ansible.builtin.systemd_service:
+    name: openchamber-firewall
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not (ansible_check_mode and openchamber_firewall_unit is changed)
+
+- name: Apply changed rules before anything runs
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the SSH settings for the user
+  ansible.builtin.command: /usr/sbin/sshd -T -C user={{ openchamber_user }},host=localhost,addr=127.0.0.1
+  register: openchamber_sshd
+  changed_when: false
+  when: not ansible_check_mode
+  failed_when: ('denyusers ' ~ openchamber_user) not in openchamber_sshd.stdout
+
+# timeout exits 0 when the connection opens. The router answers this host on port 80.
+- name: Check that agents cannot reach this host's services or the router
+  ansible.builtin.command:
+    argv:
+      - setpriv
+      - "--reuid={{ openchamber_user }}"
+      - "--regid={{ openchamber_user }}"
+      - --clear-groups
+      - timeout
+      - "3"
+      - bash
+      - -c
+      - "exec 3<>/dev/tcp/{{ item }}"
+  loop:
+    - 127.0.0.1/22
+    - 127.0.0.1/8191
+    - "{{ lan_address }}/22"
+    - "{{ lan_gateway }}/80"
+    - "{{ tailscale_ip }}/22"
+  register: openchamber_reach
+  changed_when: false
+  when: not ansible_check_mode
+  failed_when: openchamber_reach.rc == 0

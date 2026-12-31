@@ -6,6 +6,9 @@
 - name: Install the packages and create the user
   ansible.builtin.import_tasks: user.yml
 
+- name: Confine the user
+  ansible.builtin.import_tasks: confine.yml
+
 - name: Install OpenChamber and its services
   ansible.builtin.import_tasks: service.yml
 

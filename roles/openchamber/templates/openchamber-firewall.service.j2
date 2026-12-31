@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Firewall rules for OpenChamber
+# nftables.service flushes every rule when it restarts: load ours again.
+After=nftables.service
+PartOf=nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/openchamber.nft
+
+[Install]
+WantedBy=multi-user.target

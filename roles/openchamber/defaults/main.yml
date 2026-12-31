@@ -11,6 +11,7 @@ openchamber_zvol_bytes: 64424509440 # 60 GiB
 # Only on localhost. Tailscale publishes it to the tailnet, with HTTPS.
 # Not 443: DDEV's router of the CI runner uses it.
 openchamber_port: 3000
+openchamber_test_port: 3001 # for the start test of a new version
 openchamber_manage_tailscale: true
 openchamber_https_port: 8443
 
@@ -38,12 +39,20 @@ openchamber_hidden_paths:
   - /var/backups
   - /var/lib
 
-# Agents may use the internet, but not the LAN or the tailnet.
-openchamber_denied_networks:
-  - 10.0.0.0/8
-  - 100.64.0.0/10
-  - 169.254.0.0/16
-  - 172.16.0.0/12
-  - 192.168.0.0/16
-  - fc00::/7
-  - fe80::/10
+# Services of this host that agents may not use on localhost: SSH, web, file shares and the
+# media services. Some of them open any address for their clients, also on the LAN.
+# Add the port of any new service.
+openchamber_denied_local_ports:
+  - 22
+  - 80
+  - 111
+  - 139
+  - 445
+  - 2049
+  - 4533 # Navidrome
+  - 7878 # Radarr
+  - 8096 # Jellyfin
+  - 8191 # FlareSolverr
+  - 8989 # Sonarr
+  - 9091 # Transmission
+  - 9696 # Prowlarr
