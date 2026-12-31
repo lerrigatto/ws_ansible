@@ -1,0 +1,14 @@
+---
+- name: Prepare the storage
+  ansible.builtin.import_tasks: storage.yml
+  when: openchamber_manage_storage | bool
+
+- name: Install the packages and create the user
+  ansible.builtin.import_tasks: user.yml
+
+- name: Install OpenChamber and its services
+  ansible.builtin.import_tasks: service.yml
+
+- name: Publish it to the tailnet
+  ansible.builtin.import_tasks: tailscale.yml
+  when: openchamber_manage_tailscale | bool

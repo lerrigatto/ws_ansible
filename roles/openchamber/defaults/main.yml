@@ -1,0 +1,49 @@
+---
+# OpenChamber: a web server that runs coding agents. The models run at cloud providers.
+openchamber_user: openchamber
+openchamber_home: /srv/openchamber
+
+# ext4 on a ZFS volume, not on /: the system disk is a USB flash drive.
+openchamber_manage_storage: true
+openchamber_zvol: backup/openchamber
+openchamber_zvol_bytes: 64424509440 # 60 GiB
+
+# Only on localhost. Tailscale publishes it to the tailnet, with HTTPS.
+# Not 443: DDEV's router of the CI runner uses it.
+openchamber_port: 3000
+openchamber_manage_tailscale: true
+openchamber_https_port: 8443
+
+# Nothing is pinned: the timer installs the latest Claude Code, OpenChamber (OpenCode is
+# part of it) and Node of this major version. An update restarts OpenChamber.
+openchamber_node_major: 24
+openchamber_update_time: "*-*-* 04:30:00"
+
+openchamber_memory_max: 5G
+
+# Agents run commands as an ordinary user, who could otherwise read what is
+# world-readable here. Keep in step with ci_runner_hidden_paths.
+openchamber_hidden_paths:
+  - /backup
+  - /home
+  - /opt
+  - /etc/navidrome
+  - /etc/rancher
+  - /etc/samba
+  - /etc/systemd/system
+  - /etc/transmission-daemon
+  - /etc/walletsync
+  - /etc/wireguard
+  - /run/tailscale
+  - /var/backups
+  - /var/lib
+
+# Agents may use the internet, but not the LAN or the tailnet.
+openchamber_denied_networks:
+  - 10.0.0.0/8
+  - 100.64.0.0/10
+  - 169.254.0.0/16
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - fc00::/7
+  - fe80::/10

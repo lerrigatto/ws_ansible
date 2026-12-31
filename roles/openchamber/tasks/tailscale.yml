@@ -1,0 +1,34 @@
+---
+- name: Read the state of Tailscale
+  ansible.builtin.command: tailscale status --json
+  register: openchamber_tailscale
+  changed_when: false
+  check_mode: false
+
+- name: Read what Tailscale publishes
+  ansible.builtin.command: tailscale serve status --json
+  register: openchamber_serve
+  changed_when: false
+  check_mode: false
+
+# Without certificates, `tailscale serve` waits for somebody to open a link.
+- name: Say what is missing
+  ansible.builtin.debug:
+    msg: >-
+      Not published: this tailnet has no HTTPS certificates. Turn them on at
+      https://login.tailscale.com/admin/dns and run this again.
+  when: not (openchamber_tailscale.stdout | from_json).CertDomains
+
+- name: Publish OpenChamber to the tailnet
+  ansible.builtin.command:
+    argv:
+      - tailscale
+      - serve
+      - --bg
+      - "--https={{ openchamber_https_port }}"
+      - "http://127.0.0.1:{{ openchamber_port }}"
+  when:
+    - (openchamber_tailscale.stdout | from_json).CertDomains
+    - ('"http://127.0.0.1:' ~ openchamber_port ~ '"') not in openchamber_serve.stdout
+      or (':' ~ openchamber_https_port ~ '"') not in openchamber_serve.stdout
+  changed_when: true

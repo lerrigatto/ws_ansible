@@ -1,0 +1,45 @@
+---
+# Compilers: OpenChamber's terminal module, and the race detector of Go.
+# Debian's Go downloads the version that a repository asks for (GOTOOLCHAIN=auto).
+- name: Install what OpenChamber and the agents need
+  ansible.builtin.apt:
+    name:
+      - build-essential
+      - ca-certificates
+      - curl
+      - gh
+      - git
+      - golang-go
+      - jq
+      - openssl
+      - python3
+      - ripgrep
+      - xz-utils
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the user
+  ansible.builtin.user:
+    name: "{{ openchamber_user }}"
+    home: "{{ openchamber_home }}"
+    shell: /bin/bash
+    password: "!"
+
+- name: Set permissions on the home folder
+  ansible.builtin.file:
+    path: "{{ openchamber_home }}"
+    state: directory
+    owner: "{{ openchamber_user }}"
+    group: "{{ openchamber_user }}"
+    mode: "0700"
+
+# A cron job would run outside the limits of the service.
+- name: Forbid cron jobs
+  ansible.builtin.lineinfile:
+    path: /etc/cron.deny
+    line: "{{ openchamber_user }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"

@@ -1,0 +1,78 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Installs the latest Node {{ openchamber_node_major }}, OpenChamber and Claude Code. Each new version must start
+# on this CPU (it has no AVX) before it replaces the old one.
+# shellcheck disable=SC2329
+set -uo pipefail
+cd "$HOME" || exit 1
+export PATH="$HOME/.local/bin:$HOME/node/current/bin:/usr/local/bin:/usr/bin:/bin"
+failed=0
+
+# Points <folder>/current to a version, and keeps only that one and the one before.
+switch_to() {
+  local folder=$1 new=$2 old
+  old=$(readlink "$folder/current" || true)
+  ln -sfn "$new" "$folder/current"
+  find "$folder" -mindepth 1 -maxdepth 1 -type d ! -name "$new" ! -name "${old:-$new}" -exec rm -rf {} +
+  touch "$HOME/.restart"
+  echo "$folder: ${old:-nothing} -> $new"
+}
+
+update_node() (
+  set -e
+  url=https://nodejs.org/dist/latest-v{{ openchamber_node_major }}.x
+  line=$(curl -fsSL --retry 3 "$url/SHASUMS256.txt" | grep -E ' node-v[0-9.]+-linux-x64\.tar\.xz$')
+  file=${line##* }
+  new=${file%.tar.xz}
+  mkdir -p node
+  [ "$(readlink node/current)" != "$new" ] || exit 0
+  work=$(mktemp -d node/.new.XXXXXX)
+  trap 'rm -rf "$work"' EXIT
+  curl -fsSL --retry 3 -o "$work/$file" "$url/$file"
+  (cd "$work" && sha256sum --check --quiet <<<"$line" && tar -xJf "$file")
+  "$work/$new/bin/node" --version >/dev/null
+  rm -rf "node/$new"
+  mv "$work/$new" "node/$new"
+  switch_to node "$new"
+)
+
+update_openchamber() (
+  set -e
+  new=$(npm view @openchamber/web@latest version)
+  [[ $new =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]
+  mkdir -p app
+  [ "$(readlink app/current)" != "$new" ] || exit 0
+  rm -rf "app/$new"
+  mkdir "app/$new"
+  npm install --prefix "app/$new" --no-audit --no-fund --loglevel=error "@openchamber/web@$new"
+  "app/$new/node_modules/.bin/openchamber" --version >/dev/null
+  switch_to app "$new"
+)
+
+# Claude Code also updates itself while it is in use. New sessions get the new
+# version, so OpenChamber does not restart for it.
+update_claude() (
+  set -e
+  old=$(readlink .local/bin/claude || true)
+  if [ -n "$old" ] && claude --version >/dev/null; then
+    claude update
+  else
+    curl -fsSL --retry 3 https://claude.ai/install.sh | bash
+  fi
+  if ! claude --version; then
+    echo "The new Claude Code does not start here" >&2
+    [ -z "$old" ] || ln -sfn "$old" .local/bin/claude
+    exit 1
+  fi
+)
+
+# One failed update does not stop the others. Not `if ! "$part"`: that turns off its set -e.
+for part in update_node update_openchamber update_claude; do
+  "$part"
+  # shellcheck disable=SC2181
+  if [ $? -ne 0 ]; then
+    echo "$part failed" >&2
+    failed=1
+  fi
+done
+exit "$failed"
